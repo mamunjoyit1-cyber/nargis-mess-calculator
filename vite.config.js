@@ -37,5 +37,7 @@ function offlinePlugin() {
 // custom domain, a renamed repository) without rebuilding for each one.
 export default defineConfig({
   base: './',
+  // Shown in Settings so it is easy to see which version a phone is running.
+  define: { __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [react(), offlinePlugin()],
 })

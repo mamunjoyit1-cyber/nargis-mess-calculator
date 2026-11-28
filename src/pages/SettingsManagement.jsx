@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useDialog } from '../hooks/useDialog.js'
 import { displayMessName } from '../utils/messName.js'
+import DeveloperInfo from '../components/DeveloperInfo.jsx'
 import {
   createBackup,
   parseBackup,
@@ -281,6 +282,8 @@ export default function SettingsManagement({ isEnglish, setLanguage, setMessName
             : 'Backup ফাইল নিরাপদ জায়গায় রাখুন। Restore করলে বর্তমান অ্যাপের ডাটা বদলে যাবে।'}
         </p>
       </section>
+
+      <DeveloperInfo />
 
       {message && (
         <p role="status" style={{ padding: 12, borderRadius: 8, background: '#f0fdf4' }}>
