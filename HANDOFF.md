@@ -136,3 +136,9 @@ Owner explained how the mess really works (see decisions below); the app was reo
 - All state, handlers, saved data shape, multi-item records, copy-from-previous, receipts, preview-before-save and the catalog manager are unchanged. Keys `market.step1..4`, `market.infoTitle`, `market.quickItems`, `market.showAllItems`, `market.hideAllItems`, `market.selectedItem`, `market.editNameBtn`.
 - Not taken from the sample: market + expense on one page (kept separate to avoid double counting).
 - Tested in Chromium (390px, bn): chips, quick item, unit chip, price, save item, preview, confirm; saved record has item and buyer; no page overflow; 0 console errors; lint and build pass. Not tested on a real phone.
+
+## Phase 8 — Collection Report page + dashboard manager cash
+- New menu page "কালেকশন রিপোর্ট" / "Collection Report" (after Reports): `src/pages/CollectionReport.jsx` (lazy-loaded). Month picker; batch table with totals, each payment, handovers to managers, manager cash; PDF (`src/utils/sheetPdf.js`) and Excel (3 sheets). Read-only: no saved-data keys or shapes changed.
+- Dashboard: "Cash in the managers' hands" panel (uses `computeManagerCash`), link opens Collection.
+- New translation keys: `collrep.*`, `dash.cashOpen`, `dash.cashNone`. New icon key `collreport` (🧾 / SVG).
+- Menu is now 9 numbered items (Collection Report is no. 8, Settings no. 9).

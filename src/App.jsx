@@ -9,6 +9,7 @@ import BatchManagement from './pages/BatchManagement.jsx'
 import ExpenseManagement from './pages/ExpenseManagement.jsx'
 // The Reports page brings the heavy Excel/PDF libraries, so it loads only when opened.
 const ReportManagement = lazy(() => import('./pages/ReportManagement.jsx'))
+const CollectionReport = lazy(() => import('./pages/CollectionReport.jsx'))
 import MarketManagement from './pages/MarketManagement.jsx'
 import ResponsibilityManagement from './pages/ResponsibilityManagement.jsx'
 import CollectionManagement from './pages/CollectionManagement.jsx'
@@ -17,7 +18,7 @@ import { useLanguage } from './i18n/useLanguage.js'
 import { displayMessName } from './utils/messName.js'
 import { getMonthResponsibility } from './utils/responsibility.js'
 import NavIcon from './components/NavIcon.jsx'
-import { computeCollection } from './utils/collection.js'
+import { computeCollection, computeManagerCash } from './utils/collection.js'
 import { monthTotals, percentChange, previousMonth, topItems } from './utils/dashboardStats.js'
 
 // Order of the sidebar and the More sheet: the pages used every day come first.
@@ -58,6 +59,12 @@ const menuItems = [
     label: 'Batch Management',
     short: { bn: 'ব্যাচ', en: 'Batches' },
     subtitle: { bn: 'মেসের ব্যাচ পরিচালনা করুন', en: 'Manage mess batches' },
+  },
+  {
+    icon: 'collreport',
+    label: 'কালেকশন রিপোর্ট',
+    short: { bn: 'কালেকশন রিপোর্ট', en: 'Collection Report' },
+    subtitle: { bn: 'ব্যাচ অনুযায়ী জমা, বাকি ও নগদের মাসিক রিপোর্ট', en: 'Monthly collection, dues and cash report' },
   },
   {
     icon: 'report',
@@ -104,6 +111,7 @@ const menuTranslations = {
   'খরচ ব্যবস্থাপনা': { bn: 'খরচ ব্যবস্থাপনা', en: 'Expense Management' },
   'মেস ম্যানেজার': { bn: 'মেস ম্যানেজার', en: 'Mess Manager' },
   'রিপোর্ট': { bn: 'রিপোর্ট', en: 'Reports' },
+  'কালেকশন রিপোর্ট': { bn: 'কালেকশন রিপোর্ট', en: 'Collection Report' },
   'সেটিংস': { bn: 'সেটিংস', en: 'Settings' },
   'বাজার ও রসিদ': { bn: 'বাজার ও রসিদ', en: 'Market & Receipts' },
 }
@@ -215,6 +223,11 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
   const collection = useMemo(
     () => computeCollection(data, selectedMonth),
     [data, selectedMonth]
+  )
+
+  const cash = useMemo(
+    () => computeManagerCash(data, selectedMonth, expenses, markets),
+    [data, selectedMonth, expenses, markets]
   )
 
   const recentActivities = useMemo(() => {
@@ -458,6 +471,33 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
                   <span className="dash-chip" key={person.id}>{person.name}</span>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="panel dash-cash" style={{ marginBottom: 20 }}>
+        <div className="panel-header">
+          <div className="panel-title">{t('coll.cashTitle')}</div>
+          <button className="panel-link" onClick={() => changePage('কালেকশন')}>
+            {t('dash.cashOpen')}
+          </button>
+        </div>
+        {cash.receivedToDate === 0 && cash.spentToDate === 0 ? (
+          <div className="dash-muted">{t('dash.cashNone')}</div>
+        ) : (
+          <div className="dash-cash-grid">
+            <div>
+              <span>{t('coll.cashReceived')}</span>
+              <strong>{money(cash.monthReceived)}</strong>
+            </div>
+            <div>
+              <span>{t('coll.cashSpent')}</span>
+              <strong>{money(cash.monthSpent)}</strong>
+            </div>
+            <div className="dash-cash-main">
+              <span>{t('coll.cashInHand')}</span>
+              <strong className={cash.inHand < 0 ? 'is-negative' : ''}>{money(cash.inHand)}</strong>
             </div>
           </div>
         )}
@@ -859,6 +899,10 @@ function App() {
             <ExpenseManagement />
           ) : activePage === 'বাজার ও রসিদ' ? (
             <MarketManagement />
+          ) : activePage === 'কালেকশন রিপোর্ট' ? (
+            <Suspense fallback={<div className="panel">{t('pageLoading')}</div>}>
+              <CollectionReport />
+            </Suspense>
           ) : activePage === 'রিপোর্ট' ? (
             <Suspense fallback={<div className="panel">{t('pageLoading')}</div>}>
               <ReportManagement />
