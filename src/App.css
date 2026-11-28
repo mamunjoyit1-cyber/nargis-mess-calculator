@@ -1003,3 +1003,5 @@
   .coll-table tfoot tr { background: #f6f9f7; }
 }
 @media (min-width: 1000px) { .coll-stats { grid-template-columns: repeat(4, 1fr); } }
+.nav-number { display: inline-block; min-width: 1.3em; color: #8792a5; font-weight: 600; }
+.nav-item.active .nav-number { color: inherit; }

@@ -119,6 +119,8 @@ function getMenuLabel(label, isEnglish) {
 const mobilePrimaryItems = ['ড্যাশবোর্ড', 'কালেকশন', 'বাজার ও রসিদ', 'খরচ ব্যবস্থাপনা']
   .map(label => menuItems.find(item => item.label === label))
 const visibleMenuItems = menuItems.filter(item => !item.hidden)
+// Serial number shown before each name in the sidebar and the More sheet.
+const menuNumber = item => visibleMenuItems.indexOf(item) + 1
 const mobileMoreItems = visibleMenuItems.filter(
   item => !mobilePrimaryItems.includes(item)
 )
@@ -807,7 +809,7 @@ function App() {
               onClick={() => changePage(item.label)}
             >
               <span className="nav-icon"><NavIcon name={item.icon} /></span>
-              <span>{getMenuLabel(item.label, isEnglish)}</span>
+              <span><span className="nav-number">{menuNumber(item)}.</span> {getMenuLabel(item.label, isEnglish)}</span>
             </button>
           ))}
         </nav>
@@ -938,7 +940,7 @@ function App() {
                 onClick={() => changePage(item.label)}
               >
                 <span className="nav-icon"><NavIcon name={item.icon} /></span>
-                <span>{getMenuLabel(item.label, isEnglish)}</span>
+                <span><span className="nav-number">{menuNumber(item)}.</span> {getMenuLabel(item.label, isEnglish)}</span>
               </button>
             ))}
           </div>
