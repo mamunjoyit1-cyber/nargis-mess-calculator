@@ -7,6 +7,7 @@ import { defineConfig } from 'vite'
 const PUBLIC_FILES = [
   'index.html', // added to the bundle after this plugin runs, so it is listed here
   'logo.png',
+  'developer.jpg',
   'favicon.png',
   'apple-touch-icon.png',
   'manifest.webmanifest',
