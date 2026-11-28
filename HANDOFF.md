@@ -155,3 +155,7 @@ Owner explained how the mess really works (see decisions below); the app was reo
 ## Phase 10 — Collection page as one table with typing inside
 - `CollectionManagement.jsx`: one table for desktop and phone. Students are typed in the row; on desktop each row also has "people + amount + Add" inputs (amount fills itself as people x per-person until typed by hand; Enter adds). Phone shows 5 columns (Batch, Students, Paid, Collected, Due); the other numbers and the same entry inputs are in the row that opens when the batch name is tapped. The old separate per-batch panels are gone: payments list, collector and handovers now live in that opened row. `usePhone()` (matchMedia 700px) sets the detail row colSpan (5 phone / 10 desktop).
 - Saved-data shapes unchanged. Payment still syncs to the deposits list as before.
+
+## Phase 11 — WhatsApp share (Collection Report page)
+- "Send text on WhatsApp": opens `wa.me/?text=` with a ready summary (totals, one line per batch, manager cash); the person picks the chat. "Prepare PDF to share" makes the report PDF, then "Share PDF" opens the phone's share sheet with the PDF and the same text (`navigator.share` with files); browsers without file sharing download the PDF instead and say so. No server, no saved-data change. Keys `collrep.wa*`.
+- Tested in Chromium (text link, PDF prepared, both languages). The real phone share sheet is NOT tested (needs a real phone).

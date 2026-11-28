@@ -33,6 +33,7 @@ function CollectionReport() {
   const [markets] = useState(readMarkets)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [pdfFile, setPdfFile] = useState(null)
 
   const result = useMemo(() => computeCollection(data, month), [data, month])
   const cash = useMemo(
@@ -102,6 +103,70 @@ function CollectionReport() {
     }
   }
 
+  const summaryText = () => {
+    const rows = result.rows
+      .map((row) =>
+        t('collrep.waRow', {
+          name: row.batch.name,
+          paid: row.paidCount,
+          students: row.students,
+          collected: row.collected.toLocaleString('en-IN'),
+          dueCount: row.dueCount,
+          due: row.dueAmount.toLocaleString('en-IN'),
+        })
+      )
+      .join('\n')
+    return t('collrep.waText', {
+      college: COLLEGE_NAME,
+      period: periodLabel,
+      students: totals.students,
+      expected: totals.expected.toLocaleString('en-IN'),
+      collected: totals.collected.toLocaleString('en-IN'),
+      paid: totals.paidCount,
+      due: totals.dueAmount.toLocaleString('en-IN'),
+      dueCount: totals.dueCount,
+      rows,
+      inHand: cash.inHand.toLocaleString('en-IN'),
+    })
+  }
+
+  // Opens WhatsApp with the summary typed in; the person picks the chat and presses send.
+  function sendWhatsAppText() {
+    window.open(`https://wa.me/?text=${encodeURIComponent(summaryText())}`, '_blank', 'noopener')
+  }
+
+  // Two steps: making the PDF takes a moment and the phone only allows the share sheet
+  // right after a tap, so the PDF is made first and shared with the second tap.
+  async function preparePdfShare() {
+    setBusy(true)
+    setStatus(t('report.pdfWorking'))
+    try {
+      const blob = await makeSheetPdf(sheetRef.current)
+      setPdfFile(new File([blob], `Nargis-Collection-Report-${month}.pdf`, { type: 'application/pdf' }))
+      setStatus(t('collrep.waPdfReady'))
+    } catch (error) {
+      console.error(error)
+      setStatus(t('report.pdfFail'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sharePdf() {
+    if (!pdfFile) return
+    const payload = { files: [pdfFile], title: t('collrep.title'), text: summaryText() }
+    if (navigator.canShare && navigator.canShare(payload)) {
+      try {
+        await navigator.share(payload)
+      } catch (error) {
+        if (error?.name !== 'AbortError') console.error(error)
+      }
+      return
+    }
+    downloadBlob(pdfFile, pdfFile.name)
+    setStatus(t('collrep.waNoFileShare'))
+  }
+
   async function exportPDF() {
     setBusy(true)
     setStatus(t('report.pdfWorking'))
@@ -130,6 +195,17 @@ function CollectionReport() {
           <button type="button" className="primary-button" onClick={exportPDF} disabled={busy}>
             {busy ? t('report.working') : t('report.pdfBtn')}
           </button>
+          <button type="button" onClick={sendWhatsAppText} disabled={busy}>
+            {t('collrep.waSendText')}
+          </button>
+          <button type="button" onClick={preparePdfShare} disabled={busy}>
+            {t('collrep.waPreparePdf')}
+          </button>
+          {pdfFile && (
+            <button type="button" className="primary-button" onClick={sharePdf}>
+              {t('collrep.waSharePdf')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -139,7 +215,10 @@ function CollectionReport() {
           id="collrep-month"
           type="month"
           value={month}
-          onChange={(event) => event.target.value && setMonth(event.target.value)}
+          onChange={(event) => {
+            if (event.target.value) setMonth(event.target.value)
+            setPdfFile(null)
+          }}
         />
         {status && <p role="status">{status}</p>}
       </div>
