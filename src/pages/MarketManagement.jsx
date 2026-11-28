@@ -70,7 +70,7 @@ function money(value) {
 }
 
 export default function MarketManagement() {
-  const { t, tv } = useLanguage()
+  const { t, tv, isEnglish } = useLanguage()
   const { showAlert, showConfirm, showPrompt } = useDialog()
   const buyerLabel = (name) => (name === STAFF_BUYER ? t('market.staff') : name)
   const [markets, setMarkets] = useState(() => readList(MARKET_KEY))
@@ -111,6 +111,7 @@ export default function MarketManagement() {
   const [showAllDates, setShowAllDates] = useState(false)
   const [managerName, setManagerName] = useState('')
   const [showCatalog, setShowCatalog] = useState(false)
+  const [showAllItems, setShowAllItems] = useState(false)
   const [catalogName, setCatalogName] = useState('')
   const [catalogCategory, setCatalogCategory] = useState('অন্যান্য')
   const [catalogUnit, setCatalogUnit] = useState('কেজি')
@@ -317,6 +318,22 @@ export default function MarketManagement() {
     return items.filter(item => !q || `${item.name} ${tv('marketItem', item.name)} ${item.category || ''} ${tv('marketCategory', item.category || '')}`.toLowerCase().includes(q))
   }, [items, itemSearch, tv])
 
+  // Quick row: the items bought most often (from saved records), topped up with the first catalog items.
+  const quickItems = useMemo(() => {
+    const counts = {}
+    markets.forEach(market => (market.items || []).forEach(line => {
+      const key = (line.name || '').trim()
+      if (key) counts[key] = (counts[key] || 0) + 1
+    }))
+    const popular = items.filter(item => counts[item.name]).sort((a, b) => counts[b.name] - counts[a.name]).slice(0, 10)
+    const rest = items.filter(item => !popular.includes(item)).slice(0, Math.max(0, 10 - popular.length))
+    return [...popular, ...rest]
+  }, [markets, items])
+  const buyerChipNames = Array.from(new Set([...responsibleNames, ...buyerNames, STAFF_BUYER]))
+  const selectedCatalogItem = items.find(item => item.id === draftLine.itemId)
+  const stepNumber = (n) => (isEnglish ? String(n) : ['', '১', '২', '৩', '৪'][n])
+  const showFullItemList = showAllItems || itemSearch.trim() !== ''
+
   return (
     <div className="resident-page">
       {previewing && (
@@ -346,78 +363,119 @@ export default function MarketManagement() {
       <div className="resident-panel">
         <h2>{editingId ? t('market.formEditTitle') : t('market.formAddTitle')}</h2>
         <form onSubmit={handleSubmit}>
-          <div className="resident-form-grid">
-            <label>{t('market.titleLabel')}<input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('market.titlePlaceholder')} /></label>
-            <label>{t('market.shopLabel')}<input value={shop} onChange={e => setShop(e.target.value)} placeholder={t('market.shopPlaceholder')} /></label>
-            <label>{t('market.date')}<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
-            <label>{t('market.buyersLabel')}
+          <div className="mk-step">
+            <div className="mk-step-title">{t('market.infoTitle')}</div>
+            <label className="mk-field">{t('market.titleLabel')}<input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('market.titlePlaceholder')} /></label>
+            <label className="mk-field">{t('market.shopLabel')}<input value={shop} onChange={e => setShop(e.target.value)} placeholder={t('market.shopPlaceholder')} /></label>
+            <label className="mk-field">{t('market.date')}<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
+          </div>
+
+          <div className="mk-step">
+            <div className="mk-step-title">{t('market.buyersLabel')}</div>
+            <div className="mk-chips">
+              {buyerChipNames.map(name => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`mk-chip${buyerNames.includes(name) ? ' on' : ''}`}
+                  onClick={() => setBuyerNames(current => current.includes(name) ? current.filter(n => n !== name) : [...current, name])}
+                >
+                  {responsibleNames.includes(name) ? '★ ' : ''}{buyerLabel(name)}
+                </button>
+              ))}
+            </div>
+            <label className="mk-field">
               <select value="" onChange={e => { const name = e.target.value; if (name) setBuyerNames(current => current.includes(name) ? current : [...current, name]) }}>
                 <option value="">{t('market.selectBuyer')}</option>
                 {buyerOptions.filter(n => !buyerNames.includes(n)).map(name => <option key={name} value={name}>{responsibleNames.includes(name) ? t('market.responsibleTag') : ''}{buyerLabel(name)}{managers.includes(name) && !residentNames.includes(name) ? t('market.manualTag') : ''}</option>)}
-                {!buyerOptions.includes(STAFF_BUYER) && !buyerNames.includes(STAFF_BUYER) && <option value={STAFF_BUYER}>{t('market.staff')}</option>}
               </select>
             </label>
-          </div>
-          <div className="resident-actions" style={{ marginTop: 8, flexWrap: 'wrap' }}>
-            {buyerNames.map(name => <span key={name} style={{ border: '1px solid #ccc', borderRadius: 16, padding: '4px 10px' }}>{buyerLabel(name)} <button type="button" onClick={() => setBuyerNames(c => c.filter(n => n !== name))}>×</button></span>)}
-          </div>
-          <div className="resident-actions" style={{ marginTop: 10 }}>
-            <input value={managerName} onChange={e => setManagerName(e.target.value)} placeholder={t('market.newBuyerPlaceholder')} />
-            <button type="button" className="text-button" onClick={addManager}>{t('market.addBuyer')}</button>
-            <button type="button" className="text-button" onClick={() => setShowCatalog(v => !v)}>{showCatalog ? t('market.closeCatalog') : t('market.manageCatalog')}</button>
+            <div className="resident-actions" style={{ marginTop: 10 }}>
+              <input value={managerName} onChange={e => setManagerName(e.target.value)} placeholder={t('market.newBuyerPlaceholder')} />
+              <button type="button" className="text-button" onClick={addManager}>{t('market.addBuyer')}</button>
+              <button type="button" className="text-button" onClick={() => setShowCatalog(v => !v)}>{showCatalog ? t('market.closeCatalog') : t('market.manageCatalog')}</button>
+            </div>
           </div>
 
           <h3 style={{ marginTop: 20 }}>{t('market.itemsHeading')}</h3>
-          <div className="resident-panel" style={{ background: '#f8fafc', marginBottom: 14 }}>
-            <label style={{ display: 'block', fontWeight: 700 }}>{t('market.searchProduct')}</label>
-            <input
-              value={itemSearch}
-              onChange={e => { setItemSearch(e.target.value); updateDraft('name', e.target.value); updateDraft('itemId', '') }}
-              placeholder={t('market.searchProductPlaceholder')}
-              style={{ width: '100%', boxSizing: 'border-box', padding: 13, fontSize: 17, marginTop: 8, borderRadius: 10 }}
-            />
-            <p style={{ margin: '8px 0', color: '#64748b' }}>{t('market.productListHint', { count: filteredCatalogItems.length })}</p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 8, maxHeight: 420, overflowY: 'auto', padding: 2 }}>
-              {filteredCatalogItems.map(item => (
-                <button key={item.id} type="button" onClick={() => chooseItem(item)}
-                  style={{ textAlign: 'center', padding: '10px 8px', border: draftLine.itemId === item.id ? '2px solid #11796f' : '1px solid #d5deea', borderRadius: 10, background: draftLine.itemId === item.id ? '#e2f5ef' : '#fff', color: '#253247', fontWeight: 700, minHeight: 44 }}>
-                  {tv('marketItem', item.name)}
-                </button>
-              ))}
-              {filteredCatalogItems.length === 0 && <p>{t('market.noNameFound')}</p>}
-            </div>
-            {draftLine.name.trim() && !items.some(item => item.name.toLowerCase() === draftLine.name.trim().toLowerCase()) &&
-              <button type="button" onClick={addDraftItemToCatalog} style={{ marginTop: 10, border: 0, borderRadius: 10, padding: '10px 14px', background: '#fff1c7', color: '#8a430d', fontWeight: 700 }}>
-                {t('market.addProductToList', { name: draftLine.name })}
-              </button>}
-          </div>
-
-          <div style={{ background: '#fff', border: '2px solid #11796f', borderRadius: 16, padding: 16, display: 'grid', gap: 12 }}>
+          <div className="mk-entry">
             <h3 style={{ margin: 0 }}>{editingLineId ? t('market.lineEditTitle') : t('market.lineAddTitle')}</h3>
-            <label style={{ fontWeight: 700 }}>{t('market.productName')}
-              <input value={draftLine.name} onChange={e => { updateDraft('name', e.target.value); updateDraft('itemId', '') }} placeholder={t('market.productNamePlaceholder')} style={{ width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10 }} />
-            </label>
-            <div className="resident-form-grid">
-              <label>{t('market.quantity')}
-                <input type="number" min="0.001" step="any" value={draftLine.quantity} onChange={e => updateDraft('quantity', e.target.value)} placeholder={t('market.quantityPlaceholder')} style={{ width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10 }} />
+
+            <div className="mk-step">
+              <div className="mk-step-title"><span className="mk-num">{stepNumber(1)}</span>{t('market.step1')}</div>
+              <input
+                className="mk-input"
+                value={itemSearch}
+                onChange={e => { setItemSearch(e.target.value); updateDraft('name', e.target.value); updateDraft('itemId', '') }}
+                placeholder={t('market.searchProductPlaceholder')}
+              />
+              {showFullItemList ? (
+                <div className="mk-grid">
+                  {filteredCatalogItems.map(item => (
+                    <button key={item.id} type="button" className={`mk-chip${draftLine.itemId === item.id ? ' on' : ''}`} onClick={() => chooseItem(item)}>
+                      {tv('marketItem', item.name)}
+                    </button>
+                  ))}
+                  {filteredCatalogItems.length === 0 && <p>{t('market.noNameFound')}</p>}
+                </div>
+              ) : (
+                <>
+                  <div className="mk-quick-label">{t('market.quickItems')}</div>
+                  <div className="mk-chips mk-chips-scroll">
+                    {quickItems.map(item => (
+                      <button key={item.id} type="button" className={`mk-chip${draftLine.itemId === item.id ? ' on' : ''}`} onClick={() => chooseItem(item)}>
+                        {tv('marketItem', item.name)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <button type="button" className="mk-toggle" onClick={() => setShowAllItems(v => !v)}>
+                {showAllItems ? t('market.hideAllItems') : t('market.showAllItems', { count: items.length })}
+              </button>
+              <label className="mk-field">{t('market.selectedItem')}
+                <input value={draftLine.name} onChange={e => { updateDraft('name', e.target.value); updateDraft('itemId', '') }} placeholder={t('market.productNamePlaceholder')} />
               </label>
-              <label>{t('market.unit')}
-                <select value={draftLine.unit} onChange={e => updateDraft('unit', e.target.value)} style={{ width: '100%', padding: 12, marginTop: 6, borderRadius: 10 }}>
-                  {UNITS.map(unit => <option key={unit} value={unit}>{tv('unit', unit)}</option>)}
-                </select>
-              </label>
-              <label>{t('market.lineTotal')}
-                <input type="number" min="0" step="any" value={draftLine.price} onChange={e => updateDraft('price', e.target.value)} placeholder={t('market.lineTotalPlaceholder')} style={{ width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10 }} />
-              </label>
-              <label>{t('market.category')}
-                <select value={draftLine.category} onChange={e => updateDraft('category', e.target.value)} style={{ width: '100%', padding: 12, marginTop: 6, borderRadius: 10 }}>
+              {selectedCatalogItem && (
+                <button type="button" className="mk-edit-name" onClick={() => renameItem(selectedCatalogItem)}>
+                  {t('market.editNameBtn', { name: tv('marketItem', selectedCatalogItem.name) })}
+                </button>
+              )}
+              {draftLine.name.trim() && !items.some(item => item.name.toLowerCase() === draftLine.name.trim().toLowerCase()) &&
+                <button type="button" onClick={addDraftItemToCatalog} className="mk-add-item">
+                  {t('market.addProductToList', { name: draftLine.name })}
+                </button>}
+            </div>
+
+            <div className="mk-step">
+              <div className="mk-step-title"><span className="mk-num">{stepNumber(2)}</span>{t('market.step2')}</div>
+              <input className="mk-input" type="number" min="0.001" step="any" value={draftLine.quantity} onChange={e => updateDraft('quantity', e.target.value)} placeholder={t('market.quantityPlaceholder')} />
+              <div className="mk-chips mk-chips-scroll" style={{ marginTop: 10 }}>
+                {UNITS.map(unit => (
+                  <button key={unit} type="button" className={`mk-chip${draftLine.unit === unit ? ' on' : ''}`} onClick={() => updateDraft('unit', unit)}>
+                    {tv('unit', unit)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mk-step">
+              <div className="mk-step-title"><span className="mk-num">{stepNumber(3)}</span>{t('market.step3')}</div>
+              <input className="mk-input" type="number" min="0" step="any" value={draftLine.price} onChange={e => updateDraft('price', e.target.value)} placeholder={t('market.lineTotalPlaceholder')} />
+            </div>
+
+            <div className="mk-step">
+              <div className="mk-step-title"><span className="mk-num">{stepNumber(4)}</span>{t('market.step4')}</div>
+              <label className="mk-field">{t('market.category')}
+                <select value={draftLine.category} onChange={e => updateDraft('category', e.target.value)}>
                   {CATEGORIES.map(category => <option key={category} value={category}>{tv('marketCategory', category)}</option>)}
                 </select>
               </label>
+              <label className="mk-field">{t('market.lineNote')}
+                <input value={draftLine.note} onChange={e => updateDraft('note', e.target.value)} placeholder={t('market.lineNotePlaceholder')} />
+              </label>
             </div>
-            <label>{t('market.lineNote')}
-              <input value={draftLine.note} onChange={e => updateDraft('note', e.target.value)} placeholder={t('market.lineNotePlaceholder')} style={{ width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10 }} />
-            </label>
+
             {draftLine.price !== '' && <button type="button" className="primary-button" onClick={saveDraftLine} disabled={!draftLine.name.trim() || !(Number(draftLine.quantity) > 0) || !(Number(draftLine.price) >= 0)}>
               {editingLineId ? t('market.saveLineEdit') : t('market.saveLine')}
             </button>}

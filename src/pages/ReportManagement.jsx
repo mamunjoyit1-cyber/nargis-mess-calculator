@@ -11,7 +11,9 @@ import {
 } from '../utils/reportPeriod.js'
 import * as XLSX from 'xlsx'
 import html2canvas from 'html2canvas'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+import { useMessData } from '../store/messData.js'
+import { getMonthResponsibility } from '../utils/responsibility.js'
 
 const DEPOSIT_KEY = 'nargis-mess-deposits-v1'
 const EXPENSE_KEY = 'nargis-mess-expenses-v1'
@@ -19,6 +21,26 @@ const MARKET_KEY = 'nargis-mess-market-v1'
 
 const A4_WIDTH = 595.28
 const A4_HEIGHT = 841.89
+const PDF_RENDER_WIDTH = 794
+const PDF_MARGIN_TOP = 16
+const PDF_MARGIN_BOTTOM = 30
+const COLLEGE_NAME = 'Nargis Memorial Nursing College'
+
+// Y positions (CSS px from the sheet top) where a PDF page may safely end:
+// before a section, a summary box or a table row (never inside a row).
+function measureBreakPoints(sheet) {
+  const base = sheet.getBoundingClientRect().top
+  const topOf = (node) => node.getBoundingClientRect().top - base
+  const points = []
+  sheet.querySelectorAll('.sheet-summary, .report-note').forEach((node) => points.push(topOf(node)))
+  sheet.querySelectorAll('.resident-panel').forEach((panel) => {
+    points.push(topOf(panel))
+    panel.querySelectorAll('tbody tr').forEach((row, index) => {
+      if (index > 0) points.push(topOf(row))
+    })
+  })
+  return points.filter((point) => point > 0).sort((a, b) => a - b)
+}
 
 function readStorage(key) {
   try {
@@ -218,24 +240,44 @@ async function makePDFFile(reportElement, receipts) {
 
   const pdf = await PDFDocument.create()
 
+  const breakPoints = []
+
   const canvas = await html2canvas(reportElement, {
-    scale: 1.5,
+    scale: 2,
     useCORS: true,
     backgroundColor: '#ffffff',
     logging: false,
+    windowWidth: PDF_RENDER_WIDTH,
+    onclone: (clonedDocument, clonedElement) => {
+      clonedElement.classList.add('pdf-mode')
+      clonedElement.style.width = `${PDF_RENDER_WIDTH}px`
+      clonedElement.style.maxWidth = 'none'
+      breakPoints.push(...measureBreakPoints(clonedElement))
+    },
   })
 
-  const pageHeightPixels = Math.floor(
-    canvas.width * (A4_HEIGHT / A4_WIDTH)
-  )
+  const ratio = canvas.width / PDF_RENDER_WIDTH
+  const totalCss = canvas.height / ratio
+  const pageCss =
+    (A4_HEIGHT - PDF_MARGIN_TOP - PDF_MARGIN_BOTTOM) *
+    (PDF_RENDER_WIDTH / A4_WIDTH)
 
-  let currentY = 0
+  const reportPages = []
+  let startCss = 0
 
-  while (currentY < canvas.height) {
-    const sliceHeight = Math.min(
-      pageHeightPixels,
-      canvas.height - currentY
-    )
+  while (startCss < totalCss - 1) {
+    let endCss = totalCss - startCss <= pageCss + 60 ? totalCss : Math.min(startCss + pageCss, totalCss)
+
+    // a tiny tail (such as the footer note) stays on this page instead of getting a page of its own
+    if (startCss + pageCss < totalCss && totalCss - startCss > pageCss + 60) {
+      const fitting = breakPoints.filter(
+        (point) => point > startCss + 40 && point <= startCss + pageCss
+      )
+      if (fitting.length > 0) endCss = fitting[fitting.length - 1]
+    }
+
+    const sourceY = Math.round(startCss * ratio)
+    const sliceHeight = Math.max(1, Math.round(endCss * ratio) - sourceY)
 
     const pageCanvas = document.createElement('canvas')
     pageCanvas.width = canvas.width
@@ -246,7 +288,7 @@ async function makePDFFile(reportElement, receipts) {
     context.drawImage(
       canvas,
       0,
-      currentY,
+      sourceY,
       canvas.width,
       sliceHeight,
       0,
@@ -269,18 +311,29 @@ async function makePDFFile(reportElement, receipts) {
     const image = await pdf.embedPng(imageBytes)
     const page = pdf.addPage([A4_WIDTH, A4_HEIGHT])
 
-    const imageHeight =
-      sliceHeight * (A4_WIDTH / canvas.width)
+    const imageHeight = sliceHeight * (A4_WIDTH / canvas.width)
 
     page.drawImage(image, {
       x: 0,
-      y: A4_HEIGHT - imageHeight,
+      y: A4_HEIGHT - PDF_MARGIN_TOP - imageHeight,
       width: A4_WIDTH,
       height: imageHeight,
     })
 
-    currentY += sliceHeight
+    reportPages.push(page)
+    startCss = endCss
   }
+
+  const numberFont = await pdf.embedFont(StandardFonts.Helvetica)
+  reportPages.forEach((page, index) => {
+    page.drawText(`${index + 1} / ${reportPages.length}`, {
+      x: A4_WIDTH / 2 - 14,
+      y: 10,
+      size: 9,
+      font: numberFont,
+      color: rgb(0.4, 0.4, 0.4),
+    })
+  })
 
   let addedReceiptCount = 0
   let skippedReceiptCount = 0
@@ -407,6 +460,7 @@ function ReportManagement() {
     [t]
   )
   const reportRef = useRef(null)
+  const [data] = useMessData()
 
   const [mode, setMode] = useState('month')
   const [monthValue, setMonthValue] = useState(() => todayKey().slice(0, 7))
@@ -517,6 +571,28 @@ function ReportManagement() {
   )
 
   const balance = totalDeposit - totalExpense - totalMarket
+
+  const responsibility = getMonthResponsibility(data, String(start).slice(0, 7))
+  const managerNames = (responsibility.managers || []).map((person) => person.name).join(', ')
+  const assistantNames = (responsibility.assistants || []).map((person) => person.name).join(', ')
+
+  // Spending (general + market) compared with the previous period; hidden when it has no records.
+  const spendCompare = useMemo(() => {
+    const inPrev = (item) => inRange(item.date, prevStart, prevEnd)
+    const prevExpenses = expenses.filter(inPrev)
+    const prevMarkets = markets.filter(inPrev)
+    if (prevExpenses.length + prevMarkets.length === 0) return null
+    const sum = (list) => list.reduce((total, item) => total + Number(item.amount || 0), 0)
+    return sum(prevExpenses) + sum(prevMarkets)
+  }, [expenses, markets, prevStart, prevEnd])
+
+  let compareText = ''
+  if (spendCompare !== null) {
+    const difference = totalExpense + totalMarket - spendCompare
+    const amount = Math.abs(difference).toLocaleString('en-IN')
+    const key = difference > 0 ? 'report.compareMore' : difference < 0 ? 'report.compareLess' : 'report.compareSame'
+    compareText = t(key, { prev: period.prevLabel, amount })
+  }
 
   const categorySummary = useMemo(() => {
     const summary = {}
@@ -848,37 +924,54 @@ function ReportManagement() {
       </div>
 
       <div ref={reportRef} className="report-print-area">
-        <div className="resident-heading">
+        <div className="sheet-head">
+          <img
+            className="sheet-logo"
+            src={`${import.meta.env.BASE_URL}logo.png`}
+            alt=""
+          />
           <div>
-            <h2>Nargis Mess Management</h2>
-            <p>{t('report.monthlyTitle', { month: periodLabel })}</p>
+            <h2 className="sheet-college">{COLLEGE_NAME}</h2>
+            <div className="sheet-sub">{t('report.sheetSubtitle', { period: periodLabel })}</div>
+            {managerNames && (
+              <div className="sheet-team">
+                {t('report.teamManagers')}: <strong>{managerNames}</strong>
+              </div>
+            )}
+            {assistantNames && (
+              <div className="sheet-team">
+                {t('report.teamAssistants')}: <strong>{assistantNames}</strong>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="resident-stats">
-          <div className="resident-stat-card">
+        <div className="sheet-summary">
+          <div className="sheet-cell">
             <span>{t('report.totalDeposit')}</span>
-            <h2>{formatMoney(totalDeposit)}</h2>
+            <strong>{formatMoney(totalDeposit)}</strong>
             <small>{t('report.recordsCount', { count: monthlyDeposits.length })}</small>
           </div>
-
-          <div className="resident-stat-card">
+          <div className="sheet-cell">
             <span>{t('report.generalExpense')}</span>
-            <h2>{formatMoney(totalExpense)}</h2>
+            <strong>{formatMoney(totalExpense)}</strong>
             <small>{t('report.recordsCount', { count: monthlyExpenses.length })}</small>
           </div>
-
-          <div className="resident-stat-card">
+          <div className="sheet-cell">
             <span>{t('report.totalMarket')}</span>
-            <h2>{formatMoney(totalMarket)}</h2>
+            <strong>{formatMoney(totalMarket)}</strong>
             <small>{t('report.marketCount', { count: monthlyMarkets.length })}</small>
           </div>
-
-          <div className="resident-stat-card">
+          <div className="sheet-cell">
             <span>{t('report.balance')}</span>
-            <h2>{formatMoney(balance)}</h2>
+            <strong>{formatMoney(balance)}</strong>
             <small>{t('report.balanceFormula')}</small>
           </div>
+          {compareText && (
+            <div className="sheet-compare">
+              <strong>{t('report.compareLabel')}:</strong> {compareText}
+            </div>
+          )}
         </div>
 
         <div className="resident-panel">

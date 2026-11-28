@@ -1,5 +1,23 @@
-// One set of simple line icons for the whole menu, so every item looks the same
-// on every phone. Drawn here (no emoji, no font), colour follows the text colour.
+// Menu / dashboard icons. USE_EMOJI = true gives the colourful emoji set the owner
+// chose; false switches the whole app to the simple SVG line icons below (same look on
+// every phone, colour follows the text). Item names are the `icon` keys in App.jsx.
+const USE_EMOJI = true
+
+const EMOJI = {
+  dashboard: '📊',
+  collection: '💵',
+  market: '🛒',
+  expense: '💸',
+  duty: '📋',
+  batch: '🎓',
+  report: '📄',
+  settings: '⚙️',
+  resident: '👥',
+  deposit: '💰',
+  mess: '🍽',
+  more: '📂',
+}
+
 const SHAPES = {
   dashboard: (
     <>
@@ -83,6 +101,14 @@ const SHAPES = {
 }
 
 function NavIcon({ name, size = 20 }) {
+  if (USE_EMOJI) {
+    return (
+      <span className="nav-emoji" aria-hidden="true">
+        {EMOJI[name] || EMOJI.dashboard}
+      </span>
+    )
+  }
+
   return (
     <svg
       width={size}

@@ -369,7 +369,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
               {t('dash.team')}
             </span>
             <span className="stat-icon" style={{ background: '#fdf1dc' }}>
-              <NavIcon name="duty" size={18} />
+              <NavIcon name="resident" size={18} />
             </span>
           </div>
           <div className="stat-value">{team.all.length}</div>
@@ -378,7 +378,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
           </div>
         </div>
 
-        <div className="stat-card">
+        <div className="stat-card stat-deposit">
           <div className="stat-top">
             <span className="stat-label">
               {t('dash.totalDeposit')}
@@ -393,7 +393,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
           </div>
         </div>
 
-        <div className="stat-card">
+        <div className="stat-card stat-expense">
           <div className="stat-top">
             <span className="stat-label">
               {t('dash.totalExpense')}
@@ -408,7 +408,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
           </div>
         </div>
 
-        <div className="stat-card">
+        <div className="stat-card stat-balance">
           <div className="stat-top">
             <span className="stat-label">
               {t('dash.balance')}
@@ -417,10 +417,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
               ৳
             </span>
           </div>
-          <div
-            className="stat-value"
-            style={{ color: balance < 0 ? '#e05252' : '#159765' }}
-          >
+          <div className={`stat-value${balance < 0 ? ' is-negative' : ''}`}>
             {money(balance)}
           </div>
           <div className="stat-note">
@@ -559,7 +556,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
                   </div>
                 </div>
               </div>
-              <div className="summary-amount">{money(totalMarket)}</div>
+              <div className="summary-amount negative">{money(totalMarket)}</div>
             </div>
 
             <div className="summary-row">
@@ -574,7 +571,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
                   </div>
                 </div>
               </div>
-              <div className="summary-amount">{money(totalExpense)}</div>
+              <div className="summary-amount negative">{money(totalExpense)}</div>
             </div>
 
             <div className="summary-row">
