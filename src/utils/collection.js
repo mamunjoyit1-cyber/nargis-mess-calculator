@@ -1,4 +1,4 @@
-import { getMonthResponsibility } from './responsibility.js'
+import { getMonthResponsibility, withCopiedMonth } from './responsibility.js'
 
 // Monthly collection, one table row per batch. Stored inside the main data object:
 //   data.collections['YYYY-MM'] = {
@@ -261,4 +261,48 @@ export function computeManagerCash(data, month, expenses, markets) {
     spentToDate,
     inHand: receivedToDate - spentToDate,
   }
+}
+
+// "Prepare this month": fills what this month is still missing from the latest earlier
+// month: per-person amount, students of each running batch, each batch's collector and
+// the duty team. Anything already set for this month is kept. Payments and handovers
+// are never copied. Returns the new data and what was filled.
+export function prepareMonth(data, month) {
+  const from = previousMonthOf(month)
+  const filled = { perHead: false, students: 0, collectors: 0, team: false }
+  let next = data
+
+  if (!(Number((data.collections || {})[month]?.perHead) > 0)) {
+    next = withPerHead(next, month, getPerHead(data, month))
+    filled.perHead = true
+  }
+
+  ;(data.batches || [])
+    .filter((batch) => !batch.ended)
+    .forEach((batch) => {
+      const own = batchEntry(next, month, batch.id)
+      if (!hasStudents(own)) {
+        const count = getStudents(data, month, batch.id)
+        if (count > 0) {
+          next = withStudents(next, month, batch.id, count)
+          filled.students += 1
+        }
+      }
+      const before = batchEntry(data, from, batch.id).collector
+      if (!own.collector && before) {
+        next = withCollector(next, month, batch.id, before)
+        filled.collectors += 1
+      }
+    })
+
+  if (
+    getMonthResponsibility(next, month).all.length === 0 &&
+    getMonthResponsibility(data, from).all.length > 0
+  ) {
+    next = withCopiedMonth(next, from, month)
+    filled.team = true
+  }
+
+  const changed = filled.perHead || filled.students > 0 || filled.collectors > 0 || filled.team
+  return { data: next, filled, changed }
 }

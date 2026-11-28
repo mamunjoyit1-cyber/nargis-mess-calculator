@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
 import {
@@ -6,6 +6,7 @@ import {
   getAllReceipts,
   deleteReceipt,
 } from '../services/receiptStorage.js'
+import { compressImage } from '../utils/imageCompress.js'
 import { useMessData } from '../store/messData.js'
 import { getMonthResponsibility } from '../utils/responsibility.js'
 
@@ -42,8 +43,25 @@ const DEFAULT_ITEMS = [
   ['জিরা','মসলা','গ্রাম'],['গরম মসলা','মসলা','গ্রাম'],['দারুচিনি','মসলা','গ্রাম'],['এলাচ','মসলা','গ্রাম'],
   ['লবঙ্গ','মসলা','গ্রাম'],['গোলমরিচ','মসলা','গ্রাম'],['তেজপাতা','মসলা','গ্রাম'],['সরিষা','মসলা','গ্রাম'],
   ['মেথি','মসলা','গ্রাম'],['আটা','শস্য ও ডাল','কেজি'],['ময়দা','শস্য ও ডাল','কেজি'],['সুজি','শস্য ও ডাল','কেজি'],
-  ['নুডলস','অন্যান্য','প্যাকেট'],['সাবান','অন্যান্য','পিস'],['গ্যাস','গ্যাস','সিলিন্ডার'],
+  ['নুডলস','অন্যান্য','প্যাকেট'],['সাবান','অন্যান্য','পিস'],['গ্যাস','গ্যাস','বোতল'],
   ['বাজারে যাতায়াত','যাতায়াত','ট্রিপ'],['বাজার বহন/রিকশা','যাতায়াত','ট্রিপ'],['অন্যান্য খরচ','অন্যান্য খরচ','টাকা'],
+  ['রান্নার লবণ','মসলা ও রান্নার সামগ্রী','প্যাকেট'],
+  ['খাবার লবণ','মসলা ও রান্নার সামগ্রী','প্যাকেট'],
+  ['শুকনা মরিচ (গোটা)','মসলা','কেজি'],
+  ['শুকনা মরিচ গুঁড়া','মসলা','কেজি'],
+  ['হারপিক','অন্যান্য','পিস'],
+  ['ভিক্সল','অন্যান্য','পিস'],
+  ['ভিম গুঁড়া','অন্যান্য','গ্রাম'],
+  ['ভিম বার','অন্যান্য','পিস'],
+  ['পলিথিন','অন্যান্য','কেজি'],
+  ['হুইল পাউডার','অন্যান্য','প্যাকেট'],
+  ['ব্লিচিং পাউডার','অন্যান্য','গ্রাম'],
+  ['ঝাড়ু','অন্যান্য','পিস'],
+  ['মাজনি','অন্যান্য','পিস'],
+  ['গামছা (বড়)','অন্যান্য','পিস'],
+  ['পান','অন্যান্য','পিস'],
+  ['সুপারি','অন্যান্য','পিস'],
+  ['জর্দা','অন্যান্য','পিস'],
 ].map(([name, category, unit], i) => ({ id: `default-${i}`, name, category, unit }))
 
 const UNITS = ['কেজি','গ্রাম','পিস','টি','ডজন','হালি','আঁটি','লিটার','মিলিলিটার','জোড়া','গ্লাস','কাপ','কৌটা','প্যাকেট','বোতল','কার্টন','বস্তা','ঝুড়ি','ট্রিপ','টাকা','মোট']
@@ -83,6 +101,10 @@ export default function MarketManagement() {
       const key = String(item.name || '').trim().toLowerCase()
       if (key) byName.set(key, { ...byName.get(key), ...item })
     }
+    // the gas default unit changed from the old "cylinder" to "bottle": update saved copies the owner never edited
+    const gasKey = itemKey('গ্যাস')
+    const gas = byName.get(gasKey)
+    if (gas && gas.unit === 'সিলিন্ডার') byName.set(gasKey, { ...gas, unit: 'বোতল' })
     return Array.from(byName.values())
   })
   const [managers, setManagers] = useState(() => readList(MANAGER_KEY))
@@ -104,6 +126,7 @@ export default function MarketManagement() {
   const [editingLineId, setEditingLineId] = useState(null)
   const [itemSearch, setItemSearch] = useState('')
   const [files, setFiles] = useState([])
+  const cameraInputRef = useRef(null)
   const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [previewing, setPreviewing] = useState(false)
@@ -290,7 +313,7 @@ export default function MarketManagement() {
         const linked = (await getAllReceipts().catch(() => [])).filter(r => r.marketId === marketId)
         for (const receipt of linked) if (receipt.date !== date) await saveReceipt({ ...receipt, date })
       }
-      for (const file of files) await saveReceipt({ id: makeId(), marketId, date, name: file.name, type: file.type, size: file.size, file, uploadedAt: new Date().toISOString() })
+      for (const original of files) { const file = await compressImage(original); await saveReceipt({ id: makeId(), marketId, date, name: file.name, type: file.type, size: file.size, file, uploadedAt: new Date().toISOString() }) }
       setReceipts(await getAllReceipts().catch(() => []))
       resetForm()
       showAlert(t('market.saved'))
@@ -528,8 +551,14 @@ export default function MarketManagement() {
             <div className="resident-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}><span>{t('market.paidTotal')}: {money(paidTotal)}</span><span>{t('market.remaining')}: {money(remainingPayment)}</span></div>
           </div>
           <label style={{ display: 'block', marginTop: 12 }}>{t('market.overallNote')}<textarea value={note} onChange={e => setNote(e.target.value)} rows="2" placeholder={t('market.overallNotePlaceholder')} /></label>
-          <label style={{ display: 'block', marginTop: 12 }}>{t('market.receiptLabel')}<input type="file" accept="image/*,application/pdf" multiple onChange={e => setFiles(Array.from(e.target.files || []))} /></label>
+          <label style={{ display: 'block', marginTop: 12 }}>{t('market.receiptLabel')}<input type="file" accept="image/*,application/pdf" multiple onChange={e => { const picked = Array.from(e.target.files || []); setFiles(current => [...current, ...picked]); e.target.value = '' }} /></label>
+          <div className="resident-actions" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => cameraInputRef.current?.click()}>{t('market.takePhoto')}</button>
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={e => { const picked = Array.from(e.target.files || []); setFiles(current => [...current, ...picked]); e.target.value = '' }} />
+          </div>
+          <small>{t('market.photoHint')}</small>
           {files.length > 0 && <p>{t('market.filesSelected', { count: files.length })}</p>}
+          {files.map((file, index) => <div key={`${file.name}-${index}`} className="resident-actions" style={{ justifyContent: 'space-between' }}><span>{file.name} · {Math.max(1, Math.round(file.size / 1024))} KB</span><button type="button" className="text-button" onClick={() => setFiles(current => current.filter((_, i) => i !== index))}>{t('market.removeFile')}</button></div>)}
           <div className="resident-actions" style={{ marginTop: 14 }}><button type="submit" className="primary-button" disabled={saving}>{saving ? t('market.saving') : editingId ? t('market.previewEdit') : t('market.previewAdd')}</button>{editingId && <button type="button" className="text-button" onClick={resetForm}>{t('market.cancelLineEdit')}</button>}</div>
         </form>
       </div>

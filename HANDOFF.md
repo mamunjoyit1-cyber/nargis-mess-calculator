@@ -137,8 +137,21 @@ Owner explained how the mess really works (see decisions below); the app was reo
 - Not taken from the sample: market + expense on one page (kept separate to avoid double counting).
 - Tested in Chromium (390px, bn): chips, quick item, unit chip, price, save item, preview, confirm; saved record has item and buyer; no page overflow; 0 console errors; lint and build pass. Not tested on a real phone.
 
+## New default market items (DONE; from the owner's handwritten shopping-list photos)
+- Appended 17 items at the END of `DEFAULT_ITEMS` in `MarketManagement.jsx` (ids are index based, `default-N`, so existing saved ids stay valid): cooking salt, table salt (packet), whole dried chilli, dried chilli powder (kg), Harpic, Vixol, Vim powder (gram), Vim bar, polythene (kg), Wheel powder (packet), bleaching powder (gram), broom, scrubber (মাজনি), large gamchha, paan, supari, zarda (category `অন্যান্য`, piece unless noted). English names added to `marketItem` in `translations.js`.
+- Gas default unit changed from `সিলিন্ডার` to `বোতল`; a saved copy of Gas that still has the old default unit is switched to `বোতল` at load (a unit the owner changed himself is left alone).
+- Tested in Chromium: old saved list (68 items) upgrades to 85 items with unique ids, search finds the new items, gas selects the bottle unit, 0 console errors; lint and build pass.
+
 ## Phase 8 — Collection Report page + dashboard manager cash
 - New menu page "কালেকশন রিপোর্ট" / "Collection Report" (after Reports): `src/pages/CollectionReport.jsx` (lazy-loaded). Month picker; batch table with totals, each payment, handovers to managers, manager cash; PDF (`src/utils/sheetPdf.js`) and Excel (3 sheets). Read-only: no saved-data keys or shapes changed.
 - Dashboard: "Cash in the managers' hands" panel (uses `computeManagerCash`), link opens Collection.
 - New translation keys: `collrep.*`, `dash.cashOpen`, `dash.cashNone`. New icon key `collreport` (🧾 / SVG).
 - Menu is now 9 numbered items (Collection Report is no. 8, Settings no. 9).
+
+## Phase 9 — Prepare new month + receipt photos
+- Collection page: "Prepare this month from last month" button (`prepareMonth` in `src/utils/collection.js`). Fills only what the month is missing: per-person amount, students and collector of each running (not ended) batch, duty team. Payments/handovers are never copied. Shows what it filled; saved-data shapes unchanged.
+- Market form: "📷 Take photo" button (camera via `capture="environment"`), files now add up (and can be removed one by one), and images are shrunk before saving (`src/utils/imageCompress.js`: max 1600 px, JPEG 72%; PDFs/GIFs untouched). A 19 MB test photo became ~650 KB.
+
+## Phase 10 — Collection page as one table with typing inside
+- `CollectionManagement.jsx`: one table for desktop and phone. Students are typed in the row; on desktop each row also has "people + amount + Add" inputs (amount fills itself as people x per-person until typed by hand; Enter adds). Phone shows 5 columns (Batch, Students, Paid, Collected, Due); the other numbers and the same entry inputs are in the row that opens when the batch name is tapped. The old separate per-batch panels are gone: payments list, collector and handovers now live in that opened row. `usePhone()` (matchMedia 700px) sets the detail row colSpan (5 phone / 10 desktop).
+- Saved-data shapes unchanged. Payment still syncs to the deposits list as before.
