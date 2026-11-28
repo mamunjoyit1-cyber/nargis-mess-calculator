@@ -1,14 +1,18 @@
 import { getMonthResponsibility } from './responsibility.js'
 
-// Monthly collection. Stored inside the main data object:
+// Monthly collection, one table row per batch. Stored inside the main data object:
 //   data.collections['YYYY-MM'] = {
 //     perHead: 2150,
-//     batches: { [batchId]: { collector: {id, name}, handovers: [{id, date, amount, to: {id, name}}] } },
+//     batches: { [batchId]: {
+//       students: 50,                                   // total students of the batch that month
+//       payments: [{id, date, count, amount}],          // each time some students paid
+//       collector: {id, name},
+//       handovers: [{id, date, amount, to: {id, name}}] // collector -> manager
+//     } },
 //   }
-//     students: [{id, name, room, batchId}]   // optional: member list saved for that month
-// Who paid is NOT stored here: it is worked out from the deposits of that month.
-// `students` is refreshed automatically while the month is the current one and
-// stays frozen after that, so old months do not change when members come and go.
+// Every payment is also written to the deposits list (nargis-mess-deposits-v1)
+// by syncPaymentToDeposits, so the dashboard and reports keep reading one place.
+// (Older data may hold `students: [...]` directly on the month: it is ignored now.)
 
 export const DEFAULT_PER_HEAD = 2150
 const DEPOSIT_KEY = 'nargis-mess-deposits-v1'
@@ -24,42 +28,10 @@ function readList(key) {
   }
 }
 
-export const readDeposits = () => readList(DEPOSIT_KEY)
 export const readExpenses = () => readList(EXPENSE_KEY)
 export const readMarkets = () => readList(MARKET_KEY)
 
-// Members of the current mess, in the shape saved for a month.
-export function currentStudents(data) {
-  const batches = data.batches || []
-  return (data.residents || [])
-    .filter((r) => r.status !== 'Inactive')
-    .map((r) => ({
-      id: r.id,
-      name: r.name,
-      room: r.room,
-      batchId: batches.find((b) => b.name === r.room)?.id ?? null,
-    }))
-}
-
-export function hasSavedStudents(data, month) {
-  return Array.isArray((data.collections || {})[month]?.students)
-}
-
-function sameStudents(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b)
-}
-
-// True when the month's saved list is missing or out of date AND may be refreshed
-// (only the current month refreshes by itself; older months need a manual save).
-export function needsStudentSnapshot(data, month, currentMonth) {
-  if (month !== currentMonth) return false
-  const saved = (data.collections || {})[month]?.students
-  return !Array.isArray(saved) || !sameStudents(saved, currentStudents(data))
-}
-
-export function withStudentSnapshot(data, month) {
-  return withMonth(data, month, (entry) => ({ ...entry, students: currentStudents(data) }))
-}
+const num = (value) => Number(value) || 0
 
 // A month without its own amount starts from the latest earlier month that has one.
 export function getPerHead(data, month) {
@@ -76,54 +48,92 @@ function batchEntry(data, month, batchId) {
   return (data.collections || {})[month]?.batches?.[batchId] || {}
 }
 
-export function computeCollection(data, deposits, month) {
-  const perHead = getPerHead(data, month)
-  const saved = (data.collections || {})[month]?.students
-  const usingSaved = Array.isArray(saved)
-  const residents = usingSaved ? saved : (data.residents || []).filter((r) => r.status !== 'Inactive')
-  const paidBy = {}
-  deposits.forEach((d) => {
-    if (String(d.date || '').slice(0, 7) !== month) return
-    paidBy[d.residentId] = (paidBy[d.residentId] || 0) + (Number(d.amount) || 0)
-  })
+const hasStudents = (entry) => entry.students !== undefined && entry.students !== null && entry.students !== ''
 
-  const rows = (data.batches || []).map((batch) => {
-    const students = residents
-      .filter((r) => (usingSaved && r.batchId != null ? r.batchId === batch.id : r.room === batch.name))
-      .map((r) => {
-        const paid = paidBy[r.id] || 0
-        const rest = Math.max(perHead - paid, 0)
-        return { id: r.id, name: r.name, paid, rest, full: rest === 0 }
-      })
-    const entry = batchEntry(data, month, batch.id)
-    const handovers = Array.isArray(entry.handovers) ? entry.handovers : []
-    const collected = students.reduce((sum, s) => sum + s.paid, 0)
-    const handed = handovers.reduce((sum, h) => sum + (Number(h.amount) || 0), 0)
+// Students of a batch: this month's number, else the latest earlier month's, else 0.
+export function getStudents(data, month, batchId) {
+  const own = batchEntry(data, month, batchId)
+  if (hasStudents(own)) return num(own.students)
+  const earlier = Object.keys(data.collections || {})
+    .filter((key) => key < month && hasStudents(batchEntry(data, key, batchId)))
+    .sort()
+  if (earlier.length) return num(batchEntry(data, earlier[earlier.length - 1], batchId).students)
+  return 0
+}
+
+function hasAnyEntry(data, month, batchId) {
+  const entry = batchEntry(data, month, batchId)
+  return hasStudents(entry) || (Array.isArray(entry.payments) && entry.payments.length > 0)
+}
+
+function previousMonthOf(month) {
+  const [year, mon] = month.split('-').map(Number)
+  const date = new Date(year, mon - 2, 1)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+function batchNumbers(data, month, batchId, perHead) {
+  const entry = batchEntry(data, month, batchId)
+  const payments = Array.isArray(entry.payments) ? entry.payments : []
+  const handovers = Array.isArray(entry.handovers) ? entry.handovers : []
+  const students = getStudents(data, month, batchId)
+  const paidCount = payments.reduce((sum, p) => sum + num(p.count), 0)
+  const collected = payments.reduce((sum, p) => sum + num(p.amount), 0)
+  const handed = handovers.reduce((sum, h) => sum + num(h.amount), 0)
+  const expected = students * perHead
+  return {
+    entry,
+    students,
+    payments,
+    handovers,
+    paidCount,
+    collected,
+    handed,
+    expected,
+    dueCount: Math.max(students - paidCount, 0),
+    dueAmount: Math.max(expected - collected, 0),
+    extra: Math.max(collected - expected, 0),
+    withCollector: collected - handed,
+  }
+}
+
+// A batch shows in a month unless it is marked ended; an ended batch still shows in
+// months where it has data, so old months keep their numbers.
+export function visibleBatches(data, month) {
+  return (data.batches || []).filter((batch) => !batch.ended || hasAnyEntry(data, month, batch.id))
+}
+
+export function computeCollection(data, month) {
+  const perHead = getPerHead(data, month)
+  const prevMonth = previousMonthOf(month)
+  const prevPerHead = getPerHead(data, prevMonth)
+
+  const rows = visibleBatches(data, month).map((batch) => {
+    const now = batchNumbers(data, month, batch.id, perHead)
+    // Last month's unpaid amount is shown for information only (not added to this month).
+    const prev = hasAnyEntry(data, prevMonth, batch.id)
+      ? batchNumbers(data, prevMonth, batch.id, prevPerHead)
+      : null
     return {
       batch,
-      students,
-      count: students.length,
-      paidFull: students.filter((s) => s.full).length,
-      dueStudents: students.filter((s) => !s.full),
-      expected: students.length * perHead,
-      collected,
-      dueAmount: students.reduce((sum, s) => sum + s.rest, 0),
-      collector: entry.collector || null,
-      handovers,
-      handed,
-      withCollector: collected - handed,
+      ...now,
+      collector: now.entry.collector || null,
+      prevDue: prev ? prev.dueAmount : 0,
     }
   })
 
   const sum = (key) => rows.reduce((total, row) => total + row[key], 0)
   return {
     perHead,
-    usingSaved,
     rows,
     totals: {
+      students: sum('students'),
       expected: sum('expected'),
+      paidCount: sum('paidCount'),
       collected: sum('collected'),
+      dueCount: sum('dueCount'),
       dueAmount: sum('dueAmount'),
+      prevDue: sum('prevDue'),
       handed: sum('handed'),
       withCollector: sum('withCollector'),
     },
@@ -136,37 +146,70 @@ function withMonth(data, month, change) {
   return { ...data, collections: { ...all, [month]: change(entry) } }
 }
 
+function withBatch(data, month, batchId, change) {
+  return withMonth(data, month, (entry) => {
+    const batches = { ...(entry.batches || {}) }
+    batches[batchId] = change(batches[batchId] || {})
+    return { ...entry, batches }
+  })
+}
+
 export function withPerHead(data, month, amount) {
   return withMonth(data, month, (entry) => ({ ...entry, perHead: Number(amount) }))
 }
 
+export function withStudents(data, month, batchId, count) {
+  return withBatch(data, month, batchId, (b) => ({ ...b, students: Number(count) }))
+}
+
+export function withPayment(data, month, batchId, payment) {
+  return withBatch(data, month, batchId, (b) => ({ ...b, payments: [...(b.payments || []), payment] }))
+}
+
+export function withoutPayment(data, month, batchId, paymentId) {
+  return withBatch(data, month, batchId, (b) => ({
+    ...b,
+    payments: (b.payments || []).filter((p) => p.id !== paymentId),
+  }))
+}
+
 export function withCollector(data, month, batchId, person) {
-  return withMonth(data, month, (entry) => {
-    const batches = { ...(entry.batches || {}) }
-    batches[batchId] = { ...(batches[batchId] || {}), collector: person }
-    return { ...entry, batches }
-  })
+  return withBatch(data, month, batchId, (b) => ({ ...b, collector: person }))
 }
 
 export function withHandover(data, month, batchId, handover) {
-  return withMonth(data, month, (entry) => {
-    const batches = { ...(entry.batches || {}) }
-    const current = batches[batchId] || {}
-    batches[batchId] = { ...current, handovers: [...(current.handovers || []), handover] }
-    return { ...entry, batches }
-  })
+  return withBatch(data, month, batchId, (b) => ({ ...b, handovers: [...(b.handovers || []), handover] }))
 }
 
 export function withoutHandover(data, month, batchId, handoverId) {
-  return withMonth(data, month, (entry) => {
-    const batches = { ...(entry.batches || {}) }
-    const current = batches[batchId] || {}
-    batches[batchId] = {
-      ...current,
-      handovers: (current.handovers || []).filter((h) => h.id !== handoverId),
-    }
-    return { ...entry, batches }
+  return withBatch(data, month, batchId, (b) => ({
+    ...b,
+    handovers: (b.handovers || []).filter((h) => h.id !== handoverId),
+  }))
+}
+
+// Keeps the deposits list in step with the payments typed on the Collection page.
+export function syncPaymentToDeposits(batch, payment) {
+  const list = readList(DEPOSIT_KEY).filter((d) => d.collectionPaymentId !== payment.id)
+  list.push({
+    id: `coll-${payment.id}`,
+    source: 'collection',
+    collectionPaymentId: payment.id,
+    name: batch.name,
+    group: '',
+    batch: batch.name,
+    residentId: null,
+    amount: num(payment.amount),
+    date: payment.date,
+    note: `Collection · ${num(payment.count)}`,
   })
+  localStorage.setItem(DEPOSIT_KEY, JSON.stringify(list))
+}
+
+export function removePaymentFromDeposits(paymentId) {
+  const list = readList(DEPOSIT_KEY)
+  const next = list.filter((d) => d.collectionPaymentId !== paymentId)
+  if (next.length !== list.length) localStorage.setItem(DEPOSIT_KEY, JSON.stringify(next))
 }
 
 // People who can collect or receive: the month's managers/assistants first, then everyone else.
@@ -187,7 +230,7 @@ export function computeManagerCash(data, month, expenses, markets) {
   const all = data.collections || {}
   const handoversOf = (key) =>
     Object.values(all[key]?.batches || {}).flatMap((b) => (Array.isArray(b.handovers) ? b.handovers : []))
-  const amount = (item) => Number(item.amount) || 0
+  const amount = (item) => num(item.amount)
 
   const byPerson = new Map()
   handoversOf(month).forEach((h) => {

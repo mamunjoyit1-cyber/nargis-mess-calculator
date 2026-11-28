@@ -16,75 +16,81 @@ import SettingsManagement from './pages/SettingsManagement.jsx'
 import { useLanguage } from './i18n/useLanguage.js'
 import { displayMessName } from './utils/messName.js'
 import { getMonthResponsibility } from './utils/responsibility.js'
+import NavIcon from './components/NavIcon.jsx'
+import { computeCollection } from './utils/collection.js'
 import { monthTotals, percentChange, previousMonth, topItems } from './utils/dashboardStats.js'
 
+// Order of the sidebar and the More sheet: the pages used every day come first.
+// "hidden" pages are not in the menu (their code and saved data stay).
 const menuItems = [
   {
-    icon: '▦',
+    icon: 'dashboard',
     label: 'ড্যাশবোর্ড',
     short: { bn: 'হোম', en: 'Home' },
     subtitle: { bn: 'মেসের সকল কার্যক্রমের সংক্ষিপ্ত বিবরণ', en: 'Overview of your mess activities' },
   },
   {
-    icon: '👥',
-    label: 'Resident Management',
-    short: { bn: 'সদস্য', en: 'Residents' },
-    subtitle: { bn: 'সদস্যদের তথ্য পরিচালনা করুন', en: 'Manage resident information' },
-  },
-  {
-    icon: '▣',
-    label: 'Batch Management',
-    short: { bn: 'ব্যাচ', en: 'Batches' },
-    subtitle: { bn: 'মেসের ব্যাচ পরিচালনা করুন', en: 'Manage mess batches' },
-  },
-  {
-    icon: '★',
-    label: 'দায়িত্ব বণ্টন',
-    short: { bn: 'দায়িত্ব', en: 'Roles' },
-    subtitle: { bn: 'প্রতি মাসের ম্যানেজার ও সহযোগী', en: 'Monthly managers and assistants' },
-  },
-  {
-    icon: '৳',
-    label: 'জমা ব্যবস্থাপনা',
-    short: { bn: 'জমা', en: 'Deposit' },
-    subtitle: { bn: 'সদস্যদের জমার হিসাব', en: 'Track resident deposits' },
-  },
-  {
-    icon: '◉',
+    icon: 'collection',
     label: 'কালেকশন',
     short: { bn: 'কালেকশন', en: 'Collection' },
-    subtitle: { bn: 'ব্যাচ অনুযায়ী জমা, বাকি ও হস্তান্তর', en: 'Per-batch collection, dues and handover' },
+    subtitle: { bn: 'ব্যাচ অনুযায়ী জমা, বাকি ও সিনিয়রকে দেওয়া', en: 'Collection, dues and handover by batch' },
   },
   {
-    icon: '↗',
+    icon: 'market',
+    label: 'বাজার ও রসিদ',
+    short: { bn: 'বাজার', en: 'Market' },
+    subtitle: { bn: 'বাজারের হিসাব ও রসিদ', en: 'Market records and receipts' },
+  },
+  {
+    icon: 'expense',
     label: 'খরচ ব্যবস্থাপনা',
     short: { bn: 'খরচ', en: 'Expense' },
     subtitle: { bn: 'মেসের সকল খরচের হিসাব', en: 'Track all mess expenses' },
   },
   {
-    icon: '🍽',
-    label: 'মেস ম্যানেজার',
-    short: { bn: 'মেস', en: 'Mess' },
-    hidden: true, // page dropped for now; remove this line to show it again
-    subtitle: { bn: 'মেস ম্যানেজার সংক্রান্ত তথ্য', en: 'Mess manager tools' },
+    icon: 'duty',
+    label: 'দায়িত্ব বণ্টন',
+    short: { bn: 'দায়িত্ব', en: 'Duties' },
+    subtitle: { bn: 'এই মাসে কারা মেস চালাচ্ছে', en: 'Who runs the mess this month' },
   },
   {
-    icon: '▤',
+    icon: 'batch',
+    label: 'Batch Management',
+    short: { bn: 'ব্যাচ', en: 'Batches' },
+    subtitle: { bn: 'মেসের ব্যাচ পরিচালনা করুন', en: 'Manage mess batches' },
+  },
+  {
+    icon: 'report',
     label: 'রিপোর্ট',
     short: { bn: 'রিপোর্ট', en: 'Reports' },
     subtitle: { bn: 'মাসিক রিপোর্ট ও এক্সপোর্ট', en: 'Monthly reports and exports' },
   },
   {
-    icon: '⚙',
+    icon: 'settings',
     label: 'সেটিংস',
     short: { bn: 'সেটিংস', en: 'Settings' },
     subtitle: { bn: 'মেসের তথ্য, ভাষা ও ব্যাকআপ', en: 'Mess info, language and backup' },
   },
   {
-    icon: '🛒',
-    label: 'বাজার ও রসিদ',
-    short: { bn: 'বাজার', en: 'Market' },
-    subtitle: { bn: 'বাজারের হিসাব ও রসিদ', en: 'Market records and receipts' },
+    icon: 'resident',
+    label: 'Resident Management',
+    short: { bn: 'সদস্য', en: 'Residents' },
+    hidden: true, // replaced by "This month's duties"; remove this line to show it again
+    subtitle: { bn: 'সদস্যদের তথ্য পরিচালনা করুন', en: 'Manage resident information' },
+  },
+  {
+    icon: 'deposit',
+    label: 'জমা ব্যবস্থাপনা',
+    short: { bn: 'জমা', en: 'Deposit' },
+    hidden: true, // now part of Collection; old records still count in totals
+    subtitle: { bn: 'সদস্যদের জমার হিসাব', en: 'Track resident deposits' },
+  },
+  {
+    icon: 'mess',
+    label: 'মেস ম্যানেজার',
+    short: { bn: 'মেস', en: 'Mess' },
+    hidden: true, // page dropped for now; remove this line to show it again
+    subtitle: { bn: 'মেস ম্যানেজার সংক্রান্ত তথ্য', en: 'Mess manager tools' },
   },
 ]
 
@@ -92,7 +98,7 @@ const menuTranslations = {
   'ড্যাশবোর্ড': { bn: 'ড্যাশবোর্ড', en: 'Dashboard' },
   'Resident Management': { bn: 'সদস্য ব্যবস্থাপনা', en: 'Resident Management' },
   'Batch Management': { bn: 'ব্যাচ ব্যবস্থাপনা', en: 'Batch Management' },
-  'দায়িত্ব বণ্টন': { bn: 'দায়িত্ব বণ্টন', en: 'Responsibilities' },
+  'দায়িত্ব বণ্টন': { bn: 'এই মাসের দায়িত্ব', en: "This Month's Duties" },
   'কালেকশন': { bn: 'কালেকশন', en: 'Collection' },
   'জমা ব্যবস্থাপনা': { bn: 'জমা ব্যবস্থাপনা', en: 'Deposit Management' },
   'খরচ ব্যবস্থাপনা': { bn: 'খরচ ব্যবস্থাপনা', en: 'Expense Management' },
@@ -107,10 +113,10 @@ function getMenuLabel(label, isEnglish) {
   return translation ? translation[isEnglish ? 'en' : 'bn'] : label
 }
 
-// Bottom bar on phones: Home, Deposit, Expense, Market + a "More" button.
+// Bottom bar on phones: Home, Collection, Market, Expense + a "More" button.
 // Every other page opens from the More sheet. To change which pages sit in
 // the bottom bar, edit this list of menuItems positions.
-const mobilePrimaryItems = ['ড্যাশবোর্ড', 'জমা ব্যবস্থাপনা', 'খরচ ব্যবস্থাপনা', 'বাজার ও রসিদ']
+const mobilePrimaryItems = ['ড্যাশবোর্ড', 'কালেকশন', 'বাজার ও রসিদ', 'খরচ ব্যবস্থাপনা']
   .map(label => menuItems.find(item => item.label === label))
 const visibleMenuItems = menuItems.filter(item => !item.hidden)
 const mobileMoreItems = visibleMenuItems.filter(
@@ -142,7 +148,7 @@ function getCurrentMonth() {
   return new Date().toLocaleDateString('en-CA').slice(0, 7)
 }
 
-function Dashboard({ isEnglish, changePage, residents, data, messName }) {
+function Dashboard({ isEnglish, changePage, data, messName }) {
   const { t, tv } = useLanguage()
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth())
   const [deposits, setDeposits] = useState(() =>
@@ -204,16 +210,9 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
   const totalCost = totalExpense + totalMarket
   const balance = totalDeposit - totalCost
 
-  const activeResidents = residents.filter(
-    item => item.status === 'Active'
-  )
-
-  const seniorResidents = activeResidents.filter(
-    item => item.batch === 'Senior Group'
-  )
-
-  const juniorResidents = activeResidents.filter(
-    item => item.batch === 'Junior Group'
+  const collection = useMemo(
+    () => computeCollection(data, selectedMonth),
+    [data, selectedMonth]
   )
 
   const recentActivities = useMemo(() => {
@@ -331,7 +330,7 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
 
         <button
           className="primary-button"
-          onClick={() => changePage('জমা ব্যবস্থাপনা')}
+          onClick={() => changePage('কালেকশন')}
         >
           + {t('dash.addDeposit')}
         </button>
@@ -365,15 +364,15 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
         <div className="stat-card">
           <div className="stat-top">
             <span className="stat-label">
-              {t('dash.totalResidents')}
+              {t('dash.team')}
             </span>
             <span className="stat-icon" style={{ background: '#fdf1dc' }}>
-              👥
+              <NavIcon name="duty" size={18} />
             </span>
           </div>
-          <div className="stat-value">{residents.length}</div>
+          <div className="stat-value">{team.all.length}</div>
           <div className="stat-note">
-            {t('dash.activeCount', { count: activeResidents.length })}
+            {t('dash.teamNote', { managers: team.managers.length, assistants: team.assistants.length })}
           </div>
         </div>
 
@@ -599,57 +598,37 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
         <div className="panel">
           <div className="panel-header">
             <div className="panel-title">
-              {t('dash.residentOverview')}
+              {t('dash.batchOverview')}
             </div>
             <button
               className="panel-link"
-              onClick={() => changePage('Resident Management')}
+              onClick={() => changePage('কালেকশন')}
             >
               {t('dash.viewAll')}
             </button>
           </div>
 
           <div className="summary-list">
+            {collection.rows.length === 0 && (
+              <div className="dash-muted">{t('coll.noBatches')}</div>
+            )}
 
-            <div className="summary-row">
-              <div className="summary-info">
-                <div className="summary-icon" style={{ background: '#fdf1dc' }}>
-                  ⭐
+            {collection.rows.map(row => (
+              <div className="summary-row" key={row.batch.id}>
+                <div className="summary-info">
+                  <div className="summary-icon" style={{ background: '#e8f8f0' }}>
+                    <NavIcon name="batch" size={18} />
+                  </div>
+                  <div>
+                    <div className="summary-name">{row.batch.name}</div>
+                    <div className="summary-date">
+                      {t('dash.batchNote', { paid: row.paidCount, total: row.students })}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div className="summary-name">{tv('group', 'Senior Group')}</div>
-                  <div className="summary-date">{t('dash.activeMembers')}</div>
-                </div>
+                <div className="summary-amount">{money(row.collected)}</div>
               </div>
-              <div className="summary-amount">{t('dash.people', { count: seniorResidents.length })}</div>
-            </div>
-
-            <div className="summary-row">
-              <div className="summary-info">
-                <div className="summary-icon" style={{ background: '#d6eedd' }}>
-                  👥
-                </div>
-                <div>
-                  <div className="summary-name">{tv('group', 'Junior Group')}</div>
-                  <div className="summary-date">{t('dash.activeMembers')}</div>
-                </div>
-              </div>
-              <div className="summary-amount">{t('dash.people', { count: juniorResidents.length })}</div>
-            </div>
-
-            <div className="summary-row">
-              <div className="summary-info">
-                <div className="summary-icon" style={{ background: '#e8f8f0' }}>
-                  ✓
-                </div>
-                <div>
-                  <div className="summary-name">{t('dash.activeResidents')}</div>
-                  <div className="summary-date">{t('dash.currentlyActive')}</div>
-                </div>
-              </div>
-              <div className="summary-amount">{t('dash.people', { count: activeResidents.length })}</div>
-            </div>
-
+            ))}
           </div>
         </div>
 
@@ -716,10 +695,10 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
         <div className="quick-actions">
           <button
             className="quick-action"
-            onClick={() => changePage('জমা ব্যবস্থাপনা')}
+            onClick={() => changePage('কালেকশন')}
           >
             <span className="quick-icon" style={{ background: '#e8f8f0' }}>
-              ＋
+              <NavIcon name="collection" size={18} />
             </span>
             {t('dash.qaDeposit')}
           </button>
@@ -729,17 +708,17 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
             onClick={() => changePage('খরচ ব্যবস্থাপনা')}
           >
             <span className="quick-icon" style={{ background: '#fff0ed' }}>
-              ↗
+              <NavIcon name="expense" size={18} />
             </span>
             {t('dash.qaExpense')}
           </button>
 
           <button
             className="quick-action"
-            onClick={() => changePage('Resident Management')}
+            onClick={() => changePage('দায়িত্ব বণ্টন')}
           >
             <span className="quick-icon" style={{ background: '#d6eedd' }}>
-              👤
+              <NavIcon name="duty" size={18} />
             </span>
             {t('dash.qaResident')}
           </button>
@@ -749,7 +728,7 @@ function Dashboard({ isEnglish, changePage, residents, data, messName }) {
             onClick={() => changePage('বাজার ও রসিদ')}
           >
             <span className="quick-icon" style={{ background: '#fff5df' }}>
-              🛒
+              <NavIcon name="market" size={18} />
             </span>
             {t('dash.qaMarket')}
           </button>
@@ -827,7 +806,7 @@ function App() {
               key={item.label}
               onClick={() => changePage(item.label)}
             >
-              <span className="nav-icon">{item.icon}</span>
+              <span className="nav-icon"><NavIcon name={item.icon} /></span>
               <span>{getMenuLabel(item.label, isEnglish)}</span>
             </button>
           ))}
@@ -895,7 +874,6 @@ function App() {
             <Dashboard
               isEnglish={isEnglish}
               changePage={changePage}
-              residents={data.residents || []}
               data={data}
               messName={messName}
             />
@@ -918,7 +896,7 @@ function App() {
             key={item.label}
             onClick={() => changePage(item.label)}
           >
-            <span className="nav-icon">{item.icon}</span>
+            <span className="nav-icon"><NavIcon name={item.icon} /></span>
             <span>{item.short[isEnglish ? 'en' : 'bn']}</span>
           </button>
         ))}
@@ -933,7 +911,7 @@ function App() {
           aria-haspopup="menu"
           aria-expanded={moreOpen}
         >
-          <span className="nav-icon">☰</span>
+          <span className="nav-icon"><NavIcon name="more" /></span>
           <span>{t('more')}</span>
         </button>
       </nav>
@@ -959,7 +937,7 @@ function App() {
                 key={item.label}
                 onClick={() => changePage(item.label)}
               >
-                <span className="nav-icon">{item.icon}</span>
+                <span className="nav-icon"><NavIcon name={item.icon} /></span>
                 <span>{getMenuLabel(item.label, isEnglish)}</span>
               </button>
             ))}

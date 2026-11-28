@@ -4,6 +4,8 @@ import { useMessData } from '../store/messData.js'
 import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
 import { renameBatchInDeposits } from '../services/depositSync.js'
+import { getStudents } from '../utils/collection.js'
+import { currentMonthKey } from '../utils/responsibility.js'
 
 function BatchManagement() {
   const { t } = useLanguage()
@@ -18,7 +20,17 @@ function BatchManagement() {
   const getResidentCount = (batchName) =>
     residents.filter((resident) => resident.room === batchName).length
 
-  const totalResidents = residents.length
+  const thisMonth = currentMonthKey()
+  const activeCount = batches.filter((batch) => !batch.ended).length
+
+  function toggleEnded(batch) {
+    updateMessData({
+      ...data,
+      batches: batches.map((item) =>
+        item.id === batch.id ? { ...item, ended: !item.ended } : item
+      ),
+    })
+  }
 
   function saveBatch(event) {
     event.preventDefault()
@@ -54,6 +66,7 @@ function BatchManagement() {
       )
 
       updateMessData({
+        ...data,
         batches: updatedBatches,
         residents: updatedResidents,
       })
@@ -116,15 +129,13 @@ function BatchManagement() {
         </div>
 
         <div className="resident-stat-card">
-          <span>{t('resident.total')}</span>
-          <h2>{totalResidents}</h2>
+          <span>{t('batch.active')}</span>
+          <h2>{activeCount}</h2>
         </div>
 
         <div className="resident-stat-card">
-          <span>{t('batch.empty')}</span>
-          <h2>
-            {batches.filter((batch) => getResidentCount(batch.name) === 0).length}
-          </h2>
+          <span>{t('batch.endedCount')}</span>
+          <h2>{batches.length - activeCount}</h2>
         </div>
       </div>
 
@@ -157,13 +168,15 @@ function BatchManagement() {
 
       <div className="resident-panel">
         <h3>{t('batch.listTitle')}</h3>
+        <p className="dash-muted">{t('batch.endHint')}</p>
 
         <div className="table-wrap">
           <table className="history-table">
             <thead>
               <tr>
                 <th>{t('batch.nameHeader')}</th>
-                <th>{t('batch.countHeader')}</th>
+                <th>{t('batch.studentsHeader')}</th>
+                <th>{t('batch.statusHeader')}</th>
                 <th>{t('common.action')}</th>
               </tr>
             </thead>
@@ -172,9 +185,13 @@ function BatchManagement() {
               {batches.map((batch) => (
                 <tr key={batch.id}>
                   <td><strong>{batch.name}</strong></td>
-                  <td>{t('batch.countCell', { count: getResidentCount(batch.name) })}</td>
+                  <td>{getStudents(data, thisMonth, batch.id)}</td>
+                  <td>{batch.ended ? t('batch.statusEnded') : t('batch.statusActive')}</td>
                   <td>
                     <div className="resident-actions">
+                      <button onClick={() => toggleEnded(batch)}>
+                        {batch.ended ? t('batch.reopen') : t('batch.markEnded')}
+                      </button>
                       <button onClick={() => editBatch(batch)}>
                         {t('common.edit')}
                       </button>
@@ -191,7 +208,7 @@ function BatchManagement() {
 
               {batches.length === 0 && (
                 <tr>
-                  <td colSpan="3">{t('batch.noBatches')}</td>
+                  <td colSpan="4">{t('batch.noBatches')}</td>
                 </tr>
               )}
             </tbody>
