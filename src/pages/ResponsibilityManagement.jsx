@@ -29,13 +29,15 @@ function newPersonId() {
 function ResponsibilityManagement() {
   const { t } = useLanguage()
   const { showAlert, showConfirm } = useDialog()
-  const { errors, fail, clear, mark } = useFormErrors()
+  const { errors, fail, clear, reset, mark } = useFormErrors()
   const [data, updateMessData] = useMessData()
   const [month, setMonth] = useState(currentMonthKey)
   // Empty rows: the table always has at least DEFAULT_ROWS rows; typing a name in an empty
   // row (with its batch picked) adds that person to this month. Empty rows are never saved.
   const [drafts, setDrafts] = useState([])
   const [extraRows, setExtraRows] = useState(0)
+  // The one existing row being edited: { id, name, batch, role }. Nothing is saved until Save.
+  const [editing, setEditing] = useState(null)
 
   const batches = (data.batches || []).filter((batch) => !batch.ended)
   const residents = useMemo(() => data.residents || [], [data.residents])
@@ -70,23 +72,51 @@ function ResponsibilityManagement() {
     updateMessData(withMonthRole(data, month, resident, role))
   }
 
-  // Rename inside this month only. If the person already has collection records this month,
-  // ask: a spelling fix (new name everywhere this month) or a different person (add a new row).
-  async function renamePerson(person, value) {
-    const next = value.trim()
-    if (!next) {
-      fail({ [`name-${person.id}`]: t('form.required') })
-      return
+  function startEdit(person) {
+    reset()
+    setEditing({
+      id: person.id,
+      name: person.name,
+      batch: person.resident.room || '',
+      role: person.role,
+    })
+  }
+
+  // Saves one row in one go: name (this month only), batch, role. If the person already has
+  // collection records this month, a name change asks: spelling fix or a different person.
+  async function saveRow(person) {
+    if (!editing || editing.id !== person.id) return
+    const newName = editing.name.trim()
+    if (fail({ [`name-${person.id}`]: !newName && t('form.required') })) return
+    reset()
+    let next = data
+    if (newName !== person.name) {
+      const records = countPersonRecords(data, month, person.id)
+      if (records > 0) {
+        const spelling = await showConfirm(t('resp.renameWarn', { name: person.name, count: records }))
+        if (!spelling) return
+        next = withPersonNameInCollections(withMonthName(next, month, person.id, newName), month, person.id, newName)
+      } else {
+        next = withMonthName(next, month, person.id, newName)
+      }
     }
-    if (next === person.name) return
-    const records = countPersonRecords(data, month, person.id)
-    if (records > 0) {
-      const spelling = await showConfirm(t('resp.renameWarn', { name: person.name, count: records }))
-      if (!spelling) return
-      updateMessData(withPersonNameInCollections(withMonthName(data, month, person.id, next), month, person.id, next))
-      return
+    const oldRoom = person.resident.room || ''
+    let resident = person.resident
+    if (editing.batch && editing.batch !== oldRoom) {
+      resident = { ...resident, room: editing.batch }
+      if ((next.residents || []).some((item) => item.id === person.id)) {
+        next = {
+          ...next,
+          residents: next.residents.map((item) => (item.id === person.id ? { ...item, room: editing.batch } : item)),
+        }
+      }
     }
-    updateMessData(withMonthName(data, month, person.id, next))
+    if (editing.role !== person.role) {
+      next = withMonthRole(next, month, { ...resident, name: newName }, editing.role)
+      if (editing.role && newName !== person.name) next = withMonthName(next, month, person.id, newName)
+    }
+    updateMessData(next)
+    setEditing(null)
   }
 
   const blankCount = Math.max(0, DEFAULT_ROWS - team.length) + extraRows
@@ -99,17 +129,18 @@ function ResponsibilityManagement() {
     })
   }
 
-  // Adds the person of an empty row when both name and batch are there.
-  async function commitDraft(index, patch) {
-    const row = { name: '', batch: '', role: 'assistant', ...(drafts[index] || {}), ...patch }
+  // Adds the person of an empty row (Save button): name and batch are required.
+  async function commitDraft(index) {
+    const row = { name: '', batch: '', role: 'assistant', ...(drafts[index] || {}) }
     const cleanName = row.name.trim()
-    if (!cleanName && !row.batch) return
-    if (!cleanName) return
-    if (!row.batch) {
-      fail({ [`draft-batch-${index}`]: t('resp.batchRequired') })
+    if (
+      fail({
+        [`draft-name-${index}`]: !cleanName && t('resp.nameRequired'),
+        [`draft-batch-${index}`]: !row.batch && t('resp.batchRequired'),
+      })
+    )
       return
-    }
-    clear(`draft-batch-${index}`)
+    reset()
     const existing = residents.find(
       (item) => item.name.trim().toLowerCase() === cleanName.toLowerCase() && item.room === row.batch
     )
@@ -127,15 +158,6 @@ function ResponsibilityManagement() {
     const base = existing ? data : { ...data, residents: [...residents, resident] }
     updateMessData(withMonthRole(base, month, resident, row.role))
     setDrafts((current) => current.filter((_, i) => i !== index))
-  }
-
-  // Batch of an existing row (the person's batch; the role and name are separate).
-  function changeBatch(person, room) {
-    if (!room) return
-    updateMessData({
-      ...data,
-      residents: residents.map((item) => (item.id === person.id ? { ...item, room } : item)),
-    })
   }
 
   async function copyPrevious() {
@@ -195,6 +217,7 @@ function ResponsibilityManagement() {
             setMonth(event.target.value)
             setDrafts([])
             setExtraRows(0)
+            setEditing(null)
           }}
         />
         <small>{t('resp.hint')}</small>
@@ -222,48 +245,97 @@ function ResponsibilityManagement() {
                 <th>{t('resp.colName')}</th>
                 <th>{t('resp.colBatch')}</th>
                 <th>{t('resp.colRole')}</th>
+                <th>{t('resp.colAction')}</th>
               </tr>
             </thead>
 
             <tbody>
-              {team.map((person, rowIndex) => (
-                <tr key={person.id}>
-                  <td>{rowIndex + 1}</td>
-                  <td>
-                    <div className="resp-name-cell">
-                      {person.role === 'manager' && <span aria-hidden="true">★</span>}
-                      <input
-                        key={`${month}-${person.id}-${person.name}`}
-                        {...mark(`name-${person.id}`, 'resp-name-input')}
-                        type="text"
-                        defaultValue={person.name}
-                        aria-label={t('resp.colName')}
-                        onChange={() => clear(`name-${person.id}`)}
-                        onBlur={(event) => renamePerson(person, event.target.value)}
-                        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-                      />
-                    </div>
-                    <FieldError message={errors[`name-${person.id}`]} />
-                  </td>
-                  <td>
-                    <select
-                      className="role-select"
-                      value={person.resident.room || ''}
-                      onChange={(event) => changeBatch(person.resident, event.target.value)}
-                      aria-label={t('resp.colBatch')}
-                    >
-                      {!person.resident.room && <option value="">{t('resp.colBatch')}</option>}
-                      {person.resident.room && !batches.some((b) => b.name === person.resident.room) && (
-                        <option value={person.resident.room}>{person.resident.room}</option>
+              {team.map((person, rowIndex) => {
+                const isEditing = editing && editing.id === person.id
+                return (
+                  <tr key={person.id} className={isEditing ? 'resp-editing' : ''}>
+                    <td>{rowIndex + 1}</td>
+                    <td>
+                      {isEditing ? (
+                        <>
+                          <input
+                            {...mark(`name-${person.id}`, 'resp-name-input')}
+                            type="text"
+                            value={editing.name}
+                            aria-label={t('resp.colName')}
+                            onChange={(event) => {
+                              setEditing({ ...editing, name: event.target.value })
+                              clear(`name-${person.id}`)
+                            }}
+                          />
+                          <FieldError message={errors[`name-${person.id}`]} />
+                        </>
+                      ) : (
+                        <span className="resp-cell-text">
+                          {person.role === 'manager' && <span aria-hidden="true">★ </span>}
+                          {person.name}
+                        </span>
                       )}
-                      {batches.map((batch) => (
-                        <option key={batch.id} value={batch.name}>{batch.name}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>{roleSelect(person.resident, person.role)}</td>
-                </tr>
-              ))}
+                    </td>
+                    <td>
+                      {isEditing ? (
+                        <select
+                          className="role-select"
+                          value={editing.batch}
+                          onChange={(event) => setEditing({ ...editing, batch: event.target.value })}
+                          aria-label={t('resp.colBatch')}
+                        >
+                          {!editing.batch && <option value="">{t('resp.colBatch')}</option>}
+                          {editing.batch && !batches.some((b) => b.name === editing.batch) && (
+                            <option value={editing.batch}>{editing.batch}</option>
+                          )}
+                          {batches.map((batch) => (
+                            <option key={batch.id} value={batch.name}>{batch.name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="resp-cell-text">{person.resident.room || '—'}</span>
+                      )}
+                    </td>
+                    <td>
+                      {isEditing ? (
+                        <select
+                          className="role-select"
+                          value={editing.role}
+                          onChange={(event) => setEditing({ ...editing, role: event.target.value })}
+                          aria-label={t('resp.colRole')}
+                        >
+                          <option value="">{t('resp.remove')}</option>
+                          <option value="manager">{t('resp.manager')}</option>
+                          <option value="assistant">{t('resp.assistant')}</option>
+                        </select>
+                      ) : (
+                        <span className="resp-cell-text">
+                          {person.role === 'manager' ? t('resp.manager') : t('resp.assistant')}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {isEditing ? (
+                        <div className="resp-actions">
+                          <button type="button" className="primary-button" onClick={() => saveRow(person)}>
+                            {t('resp.btnSave')}
+                          </button>
+                          <button type="button" onClick={() => { reset(); setEditing(null) }}>
+                            {t('common.cancel')}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="resp-actions">
+                          <button type="button" onClick={() => startEdit(person)}>
+                            {t('resp.btnEdit')}
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
 
               {Array.from({ length: blankCount }, (_, index) => {
                 const row = drafts[index] || { name: '', batch: '', role: 'assistant' }
@@ -272,15 +344,17 @@ function ResponsibilityManagement() {
                     <td>{team.length + index + 1}</td>
                     <td>
                       <input
-                        className="resp-name-input"
+                        {...mark(`draft-name-${index}`, 'resp-name-input')}
                         type="text"
                         value={row.name}
                         placeholder={t('resp.blankPlaceholder')}
                         aria-label={t('resp.colName')}
-                        onChange={(event) => setDraft(index, { name: event.target.value })}
-                        onBlur={(event) => commitDraft(index, { name: event.target.value })}
-                        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                        onChange={(event) => {
+                          setDraft(index, { name: event.target.value })
+                          clear(`draft-name-${index}`)
+                        }}
                       />
+                      <FieldError message={errors[`draft-name-${index}`]} />
                     </td>
                     <td>
                       <select
@@ -289,7 +363,6 @@ function ResponsibilityManagement() {
                         onChange={(event) => {
                           setDraft(index, { batch: event.target.value })
                           clear(`draft-batch-${index}`)
-                          if (row.name.trim() && event.target.value) commitDraft(index, { batch: event.target.value })
                         }}
                         aria-label={t('resp.colBatch')}
                       >
@@ -310,6 +383,13 @@ function ResponsibilityManagement() {
                         <option value="manager">{t('resp.manager')}</option>
                         <option value="assistant">{t('resp.assistant')}</option>
                       </select>
+                    </td>
+                    <td>
+                      <div className="resp-actions">
+                        <button type="button" className="primary-button" onClick={() => commitDraft(index)}>
+                          {t('resp.btnSave')}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )

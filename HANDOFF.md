@@ -186,3 +186,4 @@ Owner explained how the mess really works (see decisions below); the app was reo
 
 ## Phase 15: Duties page as a 20-row table
 - `ResponsibilityManagement.jsx`: one table (No., name, batch, role). Always at least 20 rows: the month's people first, then empty rows. Typing a name in an empty row and picking its batch adds the person (same data as before: `residents` + `responsibilities[month]`); empty rows are never saved. "+ Add row" adds more. Existing rows: name = this month only, batch dropdown changes the person's batch, role dropdown moves/removes. Page is open to managers too (batches page stays admin-only).
+- Update: the table has a full grid (cells with borders) and an action column. Filled rows show plain text + **Edit**; Edit turns the row into inputs (name, batch, role incl. remove) with **Save** / **Cancel** (one save for all three). Empty rows have a **Save** button; typing alone never saves (name and batch turn red if missing).

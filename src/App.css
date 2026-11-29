@@ -1220,10 +1220,18 @@ textarea.field-error { border-color: #d92d20 !important; background: #fff6f5 !im
 .cloud-chip.cloud-offline, .cloud-chip.cloud-error { background: #fee2e2; color: #991b1b; }
 .cloud-refresh { font-size: 0.78rem; padding: 3px 8px; border-radius: 999px; border: 1px solid #2563eb; background: #eff6ff; color: #1d4ed8; cursor: pointer; }
 
-/* Duties table: fixed-width columns so 20+ rows stay readable on a phone */
-.resp-table { table-layout: fixed; width: 100%; }
-.resp-table th:nth-child(1), .resp-table td:nth-child(1) { width: 32px; text-align: center; }
-.resp-table th:nth-child(3), .resp-table td:nth-child(3) { width: 25%; }
-.resp-table th:nth-child(4), .resp-table td:nth-child(4) { width: 28%; }
-.resp-table select, .resp-table .resp-name-input { width: 100%; min-width: 0; box-sizing: border-box; }
+/* Duties table: full grid (visible rows and columns), compact so it fits a phone */
+.resp-table { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.resp-table th, .resp-table td { border: 1px solid #cbd5e1; padding: 4px 3px; vertical-align: middle; }
+.resp-table thead th { background: #f1f5f9; font-size: 0.78rem; text-align: center; }
+.resp-table th:nth-child(1), .resp-table td:nth-child(1) { width: 8%; text-align: center; }
+.resp-table th:nth-child(2), .resp-table td:nth-child(2) { width: 29%; }
+.resp-table th:nth-child(3), .resp-table td:nth-child(3) { width: 17%; }
+.resp-table th:nth-child(4), .resp-table td:nth-child(4) { width: 22%; }
+.resp-table th:nth-child(5), .resp-table td:nth-child(5) { width: 24%; }
+.resp-table select, .resp-table .resp-name-input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 0.82rem; padding: 6px 3px; }
+.resp-table .resp-cell-text { display: block; word-break: break-word; }
+.resp-table .resp-actions { display: flex; flex-direction: column; gap: 4px; }
+.resp-table .resp-actions button { padding: 5px 4px; font-size: 0.78rem; width: 100%; }
+.resp-editing td { background: #fffbeb; }
 .resp-blank-row .resp-name-input { background: #fafafa; }
