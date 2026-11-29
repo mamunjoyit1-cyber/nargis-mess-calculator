@@ -18,12 +18,19 @@ import LanguageProvider from './i18n/LanguageProvider.jsx'
 import DialogProvider from './components/DialogProvider.jsx'
 import UpdateNotice from './components/UpdateNotice.jsx'
 import { requestPersistentStorage } from './services/backupService.js'
+import CloudGate from './cloud/CloudGate.jsx'
+import { installStorageWatch } from './cloud/cloud.js'
+
+// Notes every save to the phone's data so it can be sent to the cloud (no page needs changing).
+installStorageWatch()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <LanguageProvider>
       <DialogProvider>
-        <App />
+        <CloudGate>
+          <App />
+        </CloudGate>
         <UpdateNotice />
       </DialogProvider>
     </LanguageProvider>

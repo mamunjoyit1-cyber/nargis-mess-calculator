@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useDialog } from '../hooks/useDialog.js'
 import { displayMessName } from '../utils/messName.js'
 import DeveloperInfo from '../components/DeveloperInfo.jsx'
+import AccountPanel from '../cloud/AccountPanel.jsx'
+import { useAuth } from '../cloud/hooks.js'
 import {
   createBackup,
   parseBackup,
@@ -23,6 +25,8 @@ function readSettings() {
 }
 
 export default function SettingsManagement({ isEnglish, setLanguage, setMessName }) {
+  const { user: cloudUser } = useAuth()
+  const canRestore = cloudUser?.role === 'admin'
   const { showConfirm } = useDialog()
   const saved = readSettings()
   const [messName, setName] = useState(
@@ -271,6 +275,8 @@ export default function SettingsManagement({ isEnglish, setLanguage, setMessName
         </p>
       </div>
 
+      <AccountPanel />
+
       <section style={sectionStyle}>
         <h3>{isEnglish ? 'Mess information' : 'মেসের তথ্য'}</h3>
         <label style={{ display: 'block', marginBottom: 8 }}>
@@ -351,16 +357,22 @@ export default function SettingsManagement({ isEnglish, setLanguage, setMessName
           <button style={buttonStyle} onClick={() => backupData(false)} disabled={busy}>
             {isEnglish ? 'Download Backup' : 'Backup ডাউনলোড'}
           </button>
-          <label style={buttonStyle}>
-            {isEnglish ? 'Restore Backup' : 'Backup Restore'}
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={restoreData}
-              disabled={busy}
-              style={{ display: 'none' }}
-            />
-          </label>
+          {canRestore ? (
+            <label style={buttonStyle}>
+              {isEnglish ? 'Restore Backup' : 'Backup Restore'}
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={restoreData}
+                disabled={busy}
+                style={{ display: 'none' }}
+              />
+            </label>
+          ) : (
+            <span style={{ fontSize: 13, color: '#6b7280', alignSelf: 'center' }}>
+              {isEnglish ? 'Restore is for the admin only.' : 'Restore শুধু অ্যাডমিন করতে পারেন।'}
+            </span>
+          )}
         </div>
         <p style={{ fontSize: 13, marginTop: 12, color: '#6b7280' }}>
           {isEnglish

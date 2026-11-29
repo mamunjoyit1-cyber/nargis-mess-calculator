@@ -1202,3 +1202,20 @@ textarea.field-error { border-color: #d92d20 !important; background: #fff6f5 !im
 /* Duty page: the name can be changed in the row (this month only) */
 .resp-name-cell { display: flex; align-items: center; gap: 6px; }
 .resp-name-input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid #dfe4ec; border-radius: 8px; font: inherit; font-weight: 600; background: #fff; }
+
+/* ───── Live page (everyone, no login) and cloud status ───── */
+.live-page { max-width: 1000px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+.live-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.live-head h1 { font-size: 1.4rem; margin: 0 0 4px; }
+.live-head p { margin: 0; color: #6b7280; }
+.live-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.live-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.live-login { display: grid; gap: 8px; max-width: 360px; }
+.live-login input { padding: 10px; font-size: 1rem; }
+.live-login input[data-error="true"] { border: 2px solid #dc2626; background: #fef2f2; }
+.cloud-chip-wrap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cloud-chip { font-size: 0.78rem; padding: 3px 8px; border-radius: 999px; background: #e5e7eb; color: #374151; white-space: nowrap; }
+.cloud-chip.cloud-synced { background: #dcfce7; color: #166534; }
+.cloud-chip.cloud-pending { background: #fef3c7; color: #92400e; }
+.cloud-chip.cloud-offline, .cloud-chip.cloud-error { background: #fee2e2; color: #991b1b; }
+.cloud-refresh { font-size: 0.78rem; padding: 3px 8px; border-radius: 999px; border: 1px solid #2563eb; background: #eff6ff; color: #1d4ed8; cursor: pointer; }

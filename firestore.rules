@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only these three logins count as staff. Anyone else who somehow signs up gets nothing.
+    function staff() {
+      return request.auth != null &&
+        request.auth.token.email in [
+          'admin@nargis-mess.app',
+          'manager@nargis-mess.app',
+          'manager1@nargis-mess.app'
+        ];
+    }
+    function admin() {
+      return request.auth != null && request.auth.token.email == 'admin@nargis-mess.app';
+    }
+
+    // Safe summary shown to everyone on the live page (no receipts, no settings).
+    match /public/{doc} {
+      allow read: if true;
+      allow write: if staff();
+    }
+
+    // The app's full saved data: staff only.
+    match /mess/{doc} {
+      allow read, write: if staff();
+    }
+
+    // Login log: staff add their own line, only the admin can read, nobody edits or deletes.
+    match /logins/{id} {
+      allow create: if staff() && request.resource.data.username is string;
+      allow read: if admin();
+      allow update, delete: if false;
+    }
+  }
+}

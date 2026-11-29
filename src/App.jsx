@@ -2,6 +2,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import './App.css'
 
+import CloudChip from './cloud/CloudChip.jsx'
+import { useAuth } from './cloud/hooks.js'
 import { useMessData } from './store/messData.js'
 import ResidentManagement from './pages/ResidentManagement.jsx'
 import DepositManagement from './pages/DepositManagement.jsx'
@@ -829,6 +831,8 @@ function App() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [messName, setMessName] = useState(() => localStorage.getItem('nargis-mess-name-v1') || 'Nargis Mess')
   const [data] = useMessData()
+  const { user: cloudUser } = useAuth()
+  const isAdmin = cloudUser?.role === 'admin'
 
   const activeItem = menuItems.find(item => item.label === activePage)
   const title = getMenuLabel(activePage, isEnglish)
@@ -907,6 +911,7 @@ function App() {
           </div>
 
           <div className="topbar-actions">
+            <CloudChip />
             <button
               className="language-button"
               onClick={() => setLanguage(isEnglish ? 'bn' : 'en')}
@@ -922,9 +927,9 @@ function App() {
           {activePage === 'Resident Management' ? (
             <ResidentManagement />
           ) : activePage === 'Batch Management' ? (
-            <BatchManagement />
+            isAdmin ? <BatchManagement /> : <div className="resident-panel"><p>{t('cloud.adminOnlyPage')}</p></div>
           ) : activePage === 'দায়িত্ব বণ্টন' ? (
-            <ResponsibilityManagement />
+            isAdmin ? <ResponsibilityManagement /> : <div className="resident-panel"><p>{t('cloud.adminOnlyPage')}</p></div>
           ) : activePage === 'কালেকশন' ? (
             <CollectionManagement />
           ) : activePage === 'জমা ব্যবস্থাপনা' ? (
