@@ -23,7 +23,11 @@ export default function LoginForm({ onDone }) {
       if (onDone) onDone()
     } catch (err) {
       const code = err && err.code ? String(err.code) : ''
-      setError(code.includes('network') ? t('cloud.netError') : t('cloud.badLogin'))
+      if (code.includes('network')) setError(t('cloud.netError'))
+      else if (code.includes('operation-not-allowed')) setError(t('cloud.errNotEnabled'))
+      else if (code.includes('too-many-requests')) setError(t('cloud.errTooMany'))
+      else if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found') || code.includes('invalid-email')) setError(t('cloud.badLogin'))
+      else setError(`${t('cloud.errOther')} (${code || 'unknown'})`)
     } finally {
       setBusy(false)
     }
@@ -32,6 +36,7 @@ export default function LoginForm({ onDone }) {
   return (
     <form className="live-login" onSubmit={submit} noValidate>
       <label htmlFor="live-user">{t('cloud.username')}</label>
+      <small className="dash-muted">{t('cloud.userHint')}</small>
       <input
         id="live-user"
         type="text"

@@ -119,6 +119,20 @@ function ResponsibilityManagement() {
     setEditing(null)
   }
 
+  // Removes a person from THIS month's list. Blocked when the person already has records this month
+  // (payments or handovers), so no record is ever left pointing at nobody.
+  async function deleteRow(person) {
+    const records = countPersonRecords(data, month, person.id)
+    if (records > 0) {
+      await showAlert(t('resp.deleteBlocked', { name: person.name, count: records }))
+      return
+    }
+    if (!(await showConfirm(t('resp.deleteConfirm', { name: person.name }), { danger: true }))) return
+    updateMessData(withMonthRole(data, month, person.resident, ''))
+    reset()
+    setEditing(null)
+  }
+
   const blankCount = Math.max(0, DEFAULT_ROWS - team.length) + extraRows
 
   function setDraft(index, patch) {
@@ -323,6 +337,9 @@ function ResponsibilityManagement() {
                           </button>
                           <button type="button" onClick={() => { reset(); setEditing(null) }}>
                             {t('common.cancel')}
+                          </button>
+                          <button type="button" className="delete-action" onClick={() => deleteRow(person)}>
+                            {t('common.delete')}
                           </button>
                         </div>
                       ) : (

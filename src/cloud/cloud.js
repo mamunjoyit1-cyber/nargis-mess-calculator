@@ -88,7 +88,8 @@ onAuthStateChanged(auth, (firebaseUser) => {
 })
 
 export async function login(username, password) {
-  const clean = String(username || '').trim().toLowerCase()
+  // Anyone who types the whole address (admin@nargis-mess.app) still gets in: only the part before @ counts.
+  const clean = String(username || '').trim().toLowerCase().split('@')[0].trim()
   const credential = await signInWithEmailAndPassword(auth, usernameToEmail(clean), password)
   recordLogin(clean)
   return credential.user
