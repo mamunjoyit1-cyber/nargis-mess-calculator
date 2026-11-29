@@ -17,15 +17,25 @@ import { countPersonRecords, withPersonNameInCollections } from '../utils/collec
 // "This month's duties": the people (usually about 20, from different batches) who
 // run the mess this month. Managers hold the accounts and the main money; assistants
 // collect money from the batches and help in the market. Each month has its own list.
+const DEFAULT_ROWS = 20
+
+let personCounter = 0
+// Module-level id maker (keeps the render functions pure).
+function newPersonId() {
+  personCounter += 1
+  return Date.now() + personCounter
+}
+
 function ResponsibilityManagement() {
   const { t } = useLanguage()
   const { showAlert, showConfirm } = useDialog()
-  const { errors, fail, clear, reset, mark } = useFormErrors()
+  const { errors, fail, clear, mark } = useFormErrors()
   const [data, updateMessData] = useMessData()
   const [month, setMonth] = useState(currentMonthKey)
-  const [name, setName] = useState('')
-  const [batchName, setBatchName] = useState('')
-  const [newRole, setNewRole] = useState('assistant')
+  // Empty rows: the table always has at least DEFAULT_ROWS rows; typing a name in an empty
+  // row (with its batch picked) adds that person to this month. Empty rows are never saved.
+  const [drafts, setDrafts] = useState([])
+  const [extraRows, setExtraRows] = useState(0)
 
   const batches = (data.batches || []).filter((batch) => !batch.ended)
   const residents = useMemo(() => data.residents || [], [data.residents])
@@ -79,29 +89,53 @@ function ResponsibilityManagement() {
     updateMessData(withMonthName(data, month, person.id, next))
   }
 
-  async function addPerson(event) {
-    event.preventDefault()
-    const cleanName = name.trim()
-    if (fail({ name: !cleanName && t('resp.nameRequired'), batch: !batchName && t('resp.batchRequired') })) return
-    reset()
+  const blankCount = Math.max(0, DEFAULT_ROWS - team.length) + extraRows
+
+  function setDraft(index, patch) {
+    setDrafts((current) => {
+      const next = [...current]
+      next[index] = { name: '', batch: '', role: 'assistant', ...(next[index] || {}), ...patch }
+      return next
+    })
+  }
+
+  // Adds the person of an empty row when both name and batch are there.
+  async function commitDraft(index, patch) {
+    const row = { name: '', batch: '', role: 'assistant', ...(drafts[index] || {}), ...patch }
+    const cleanName = row.name.trim()
+    if (!cleanName && !row.batch) return
+    if (!cleanName) return
+    if (!row.batch) {
+      fail({ [`draft-batch-${index}`]: t('resp.batchRequired') })
+      return
+    }
+    clear(`draft-batch-${index}`)
     const existing = residents.find(
-      (item) =>
-        item.name.trim().toLowerCase() === cleanName.toLowerCase() && item.room === batchName
+      (item) => item.name.trim().toLowerCase() === cleanName.toLowerCase() && item.room === row.batch
     )
     if (existing && roleOf(existing.id)) {
       await showAlert(t('resp.alreadyAdded'))
       return
     }
     const resident = existing || {
-      id: Date.now(),
+      id: newPersonId(),
       name: cleanName,
-      batch: newRole === 'manager' ? 'Senior Group' : 'Junior Group',
-      room: batchName,
+      batch: row.role === 'manager' ? 'Senior Group' : 'Junior Group',
+      room: row.batch,
       status: 'Active',
     }
     const base = existing ? data : { ...data, residents: [...residents, resident] }
-    updateMessData(withMonthRole(base, month, resident, newRole))
-    setName('')
+    updateMessData(withMonthRole(base, month, resident, row.role))
+    setDrafts((current) => current.filter((_, i) => i !== index))
+  }
+
+  // Batch of an existing row (the person's batch; the role and name are separate).
+  function changeBatch(person, room) {
+    if (!room) return
+    updateMessData({
+      ...data,
+      residents: residents.map((item) => (item.id === person.id ? { ...item, room } : item)),
+    })
   }
 
   async function copyPrevious() {
@@ -156,7 +190,12 @@ function ResponsibilityManagement() {
           id="resp-month"
           type="month"
           value={month}
-          onChange={(event) => event.target.value && setMonth(event.target.value)}
+          onChange={(event) => {
+            if (!event.target.value) return
+            setMonth(event.target.value)
+            setDrafts([])
+            setExtraRows(0)
+          }}
         />
         <small>{t('resp.hint')}</small>
       </div>
@@ -172,59 +211,14 @@ function ResponsibilityManagement() {
       </div>
 
       <div className="resident-panel">
-        <h3>{t('resp.addTitle')}</h3>
-        <form onSubmit={addPerson} className="resident-toolbar" noValidate>
-          <input
-            {...mark('name', 'resident-search')}
-            type="text"
-            placeholder={t('resp.namePlaceholder') + ' *'}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value)
-              clear('name')
-            }}
-          />
-          <select
-            {...mark('batch', 'role-select')}
-            value={batchName}
-            onChange={(event) => {
-              setBatchName(event.target.value)
-              clear('batch')
-            }}
-            aria-label={t('resp.colBatch')}
-          >
-            <option value="">{t('resp.pickBatch')}</option>
-            {batches.map((batch) => (
-              <option key={batch.id} value={batch.name}>{batch.name}</option>
-            ))}
-          </select>
-          <select
-            className="role-select"
-            value={newRole}
-            onChange={(event) => setNewRole(event.target.value)}
-            aria-label={t('resp.colRole')}
-          >
-            <option value="manager">{t('resp.manager')}</option>
-            <option value="assistant">{t('resp.assistant')}</option>
-          </select>
-          <button type="submit" className="primary-button">
-            {t('resp.add')}
-          </button>
-          <div style={{ flex: '1 1 100%' }}>
-            <FieldError message={errors.name} />
-            <FieldError message={errors.batch} />
-          </div>
-        </form>
-      </div>
-
-      <div className="resident-panel">
         <h3>{t('resp.listTitle', { count: team.length })}</h3>
         <small className="dash-muted">{t('resp.nameHint')}</small>
 
         <div className="table-wrap">
-          <table className="history-table">
+          <table className="history-table resp-table">
             <thead>
               <tr>
+                <th>{t('resp.colNo')}</th>
                 <th>{t('resp.colName')}</th>
                 <th>{t('resp.colBatch')}</th>
                 <th>{t('resp.colRole')}</th>
@@ -232,8 +226,9 @@ function ResponsibilityManagement() {
             </thead>
 
             <tbody>
-              {team.map((person) => (
+              {team.map((person, rowIndex) => (
                 <tr key={person.id}>
+                  <td>{rowIndex + 1}</td>
                   <td>
                     <div className="resp-name-cell">
                       {person.role === 'manager' && <span aria-hidden="true">★</span>}
@@ -250,18 +245,83 @@ function ResponsibilityManagement() {
                     </div>
                     <FieldError message={errors[`name-${person.id}`]} />
                   </td>
-                  <td>{person.resident.room || '—'}</td>
+                  <td>
+                    <select
+                      className="role-select"
+                      value={person.resident.room || ''}
+                      onChange={(event) => changeBatch(person.resident, event.target.value)}
+                      aria-label={t('resp.colBatch')}
+                    >
+                      {!person.resident.room && <option value="">{t('resp.colBatch')}</option>}
+                      {person.resident.room && !batches.some((b) => b.name === person.resident.room) && (
+                        <option value={person.resident.room}>{person.resident.room}</option>
+                      )}
+                      {batches.map((batch) => (
+                        <option key={batch.id} value={batch.name}>{batch.name}</option>
+                      ))}
+                    </select>
+                  </td>
                   <td>{roleSelect(person.resident, person.role)}</td>
                 </tr>
               ))}
 
-              {team.length === 0 && (
-                <tr>
-                  <td colSpan="3">{t('resp.noOne')}</td>
-                </tr>
-              )}
+              {Array.from({ length: blankCount }, (_, index) => {
+                const row = drafts[index] || { name: '', batch: '', role: 'assistant' }
+                return (
+                  <tr key={`blank-${index}`} className="resp-blank-row">
+                    <td>{team.length + index + 1}</td>
+                    <td>
+                      <input
+                        className="resp-name-input"
+                        type="text"
+                        value={row.name}
+                        placeholder={t('resp.blankPlaceholder')}
+                        aria-label={t('resp.colName')}
+                        onChange={(event) => setDraft(index, { name: event.target.value })}
+                        onBlur={(event) => commitDraft(index, { name: event.target.value })}
+                        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        {...mark(`draft-batch-${index}`, 'role-select')}
+                        value={row.batch}
+                        onChange={(event) => {
+                          setDraft(index, { batch: event.target.value })
+                          clear(`draft-batch-${index}`)
+                          if (row.name.trim() && event.target.value) commitDraft(index, { batch: event.target.value })
+                        }}
+                        aria-label={t('resp.colBatch')}
+                      >
+                        <option value="">{t('resp.colBatch')}</option>
+                        {batches.map((batch) => (
+                          <option key={batch.id} value={batch.name}>{batch.name}</option>
+                        ))}
+                      </select>
+                      <FieldError message={errors[`draft-batch-${index}`]} />
+                    </td>
+                    <td>
+                      <select
+                        className="role-select"
+                        value={row.role}
+                        onChange={(event) => setDraft(index, { role: event.target.value })}
+                        aria-label={t('resp.colRole')}
+                      >
+                        <option value="manager">{t('resp.manager')}</option>
+                        <option value="assistant">{t('resp.assistant')}</option>
+                      </select>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
+        </div>
+
+        <div className="resident-actions" style={{ marginTop: 10 }}>
+          <button type="button" onClick={() => setExtraRows((n) => n + 1)}>
+            {t('resp.addRow')}
+          </button>
         </div>
       </div>
 

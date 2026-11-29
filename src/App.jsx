@@ -929,7 +929,7 @@ function App() {
           ) : activePage === 'Batch Management' ? (
             isAdmin ? <BatchManagement /> : <div className="resident-panel"><p>{t('cloud.adminOnlyPage')}</p></div>
           ) : activePage === 'দায়িত্ব বণ্টন' ? (
-            isAdmin ? <ResponsibilityManagement /> : <div className="resident-panel"><p>{t('cloud.adminOnlyPage')}</p></div>
+            <ResponsibilityManagement />
           ) : activePage === 'কালেকশন' ? (
             <CollectionManagement />
           ) : activePage === 'জমা ব্যবস্থাপনা' ? (

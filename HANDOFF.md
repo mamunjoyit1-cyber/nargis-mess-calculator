@@ -183,3 +183,6 @@ Owner explained how the mess really works (see decisions below); the app was reo
 - **Login log:** username, time, device (UA summary) and IP (from api.ipify.org, best effort; can be faked by editing the code; a server-side check would need the paid Blaze plan).
 - **Not synced:** receipt photos (IndexedDB) stay on the phone; a 1 MB limit applies per key.
 - **Tests:** UI tested with a mock cloud and sync logic with an in-page fake Firebase (sandbox cannot reach Firebase); real Firebase must be tested on a real phone.
+
+## Phase 15: Duties page as a 20-row table
+- `ResponsibilityManagement.jsx`: one table (No., name, batch, role). Always at least 20 rows: the month's people first, then empty rows. Typing a name in an empty row and picking its batch adds the person (same data as before: `residents` + `responsibilities[month]`); empty rows are never saved. "+ Add row" adds more. Existing rows: name = this month only, batch dropdown changes the person's batch, role dropdown moves/removes. Page is open to managers too (batches page stays admin-only).
