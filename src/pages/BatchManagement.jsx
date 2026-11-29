@@ -1,5 +1,7 @@
 
 import { useState } from 'react'
+import { useFormErrors } from '../hooks/useFormErrors.js'
+import { FieldError, Req } from '../components/FormBits.jsx'
 import { useMessData } from '../store/messData.js'
 import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
@@ -10,6 +12,7 @@ import { currentMonthKey } from '../utils/responsibility.js'
 function BatchManagement() {
   const { t } = useLanguage()
   const { showAlert, showConfirm } = useDialog()
+  const { errors, fail, clear, reset, mark } = useFormErrors()
   const [data, updateMessData] = useMessData()
   const [batchName, setBatchName] = useState('')
   const [editingId, setEditingId] = useState(null)
@@ -37,18 +40,14 @@ function BatchManagement() {
 
     const name = batchName.trim()
 
-    if (!name) return
-
     const duplicate = batches.some(
       (batch) =>
         batch.name.toLowerCase() === name.toLowerCase() &&
         batch.id !== editingId
     )
 
-    if (duplicate) {
-      showAlert(t('batch.duplicate'))
-      return
-    }
+    if (fail({ name: !name ? t('form.required') : duplicate && t('batch.duplicate') })) return
+    reset()
 
     let updatedBatches
 
@@ -144,14 +143,18 @@ function BatchManagement() {
           {editingId !== null ? t('batch.editTitle') : t('batch.addTitle')}
         </h3>
 
-        <form onSubmit={saveBatch} className="resident-toolbar">
+        <form onSubmit={saveBatch} className="resident-toolbar" noValidate>
+          <label htmlFor="batch-name" style={{ flex: '1 1 100%' }}>{t('batch.nameLabel')}<Req /></label>
           <input
-            className="resident-search"
+            id="batch-name"
+            {...mark('name', 'resident-search')}
             type="text"
             placeholder={t('batch.placeholder')}
             value={batchName}
-            onChange={(event) => setBatchName(event.target.value)}
-            required
+            onChange={(event) => {
+              setBatchName(event.target.value)
+              clear('name')
+            }}
           />
 
           <button type="submit" className="primary-button">
@@ -163,6 +166,7 @@ function BatchManagement() {
               {t('common.cancel')}
             </button>
           )}
+          <div style={{ flex: '1 1 100%' }}><FieldError message={errors.name} /></div>
         </form>
       </div>
 

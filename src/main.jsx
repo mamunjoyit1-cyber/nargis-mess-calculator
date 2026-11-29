@@ -17,6 +17,7 @@ import App from './App.jsx'
 import LanguageProvider from './i18n/LanguageProvider.jsx'
 import DialogProvider from './components/DialogProvider.jsx'
 import UpdateNotice from './components/UpdateNotice.jsx'
+import { requestPersistentStorage } from './services/backupService.js'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -28,3 +29,6 @@ createRoot(document.getElementById('root')).render(
     </LanguageProvider>
   </StrictMode>,
 )
+
+// Ask the browser to keep this app's saved data even when the phone is short of space.
+requestPersistentStorage()

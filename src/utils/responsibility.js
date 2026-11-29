@@ -16,10 +16,12 @@ export function previousMonthKey(month) {
 export function getMonthResponsibility(data, month) {
   const entry = (data.responsibilities || {})[month] || {}
   const residents = data.residents || []
+  // The name saved in THIS month's list wins, so a name changed in March never changes February.
+  // (The resident's own name is only used for old entries that saved no name.)
   const resolve = (list) =>
     (Array.isArray(list) ? list : []).map((person) => {
       const resident = residents.find((item) => item.id === person.id)
-      return { id: person.id, name: resident?.name || person.name }
+      return { id: person.id, name: person.name || resident?.name || '' }
     })
   const managers = resolve(entry.managers)
   const assistants = resolve(entry.assistants)
@@ -40,6 +42,21 @@ export function withMonthRole(data, month, resident, role) {
   if (role === 'manager') next.managers.push(person)
   if (role === 'assistant') next.assistants.push(person)
   return { ...data, responsibilities: { ...all, [month]: next } }
+}
+
+// Changes a person's name in ONE month's list only. Other months keep the name they had.
+export function withMonthName(data, month, personId, name) {
+  const all = data.responsibilities || {}
+  const entry = all[month] || {}
+  const rename = (list) =>
+    (Array.isArray(list) ? list : []).map((person) => (person.id === personId ? { ...person, name } : person))
+  return {
+    ...data,
+    responsibilities: {
+      ...all,
+      [month]: { ...entry, managers: rename(entry.managers), assistants: rename(entry.assistants) },
+    },
+  }
 }
 
 export function withCopiedMonth(data, fromMonth, toMonth) {

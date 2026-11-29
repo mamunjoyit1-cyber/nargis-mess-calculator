@@ -7,6 +7,8 @@ import {
   deleteReceipt,
 } from '../services/receiptStorage.js'
 import { compressImage } from '../utils/imageCompress.js'
+import { useFormErrors } from '../hooks/useFormErrors.js'
+import { FieldError, Req } from '../components/FormBits.jsx'
 import { useMessData } from '../store/messData.js'
 import { getMonthResponsibility } from '../utils/responsibility.js'
 
@@ -127,6 +129,7 @@ export default function MarketManagement() {
   const [itemSearch, setItemSearch] = useState('')
   const [files, setFiles] = useState([])
   const cameraInputRef = useRef(null)
+  const { errors, fail, clear, reset: resetErrors, mark } = useFormErrors()
   const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [previewing, setPreviewing] = useState(false)
@@ -194,8 +197,13 @@ export default function MarketManagement() {
   }
   function saveDraftLine() {
     const line = { ...draftLine, name: draftLine.name.trim(), quantity: Number(draftLine.quantity), price: Number(draftLine.price), lineTotal: Number(draftLine.price) }
-    if (!line.name || !(line.quantity > 0) || draftLine.price === '' || !(line.price >= 0)) {
-      showAlert(t('market.needLine'))
+    if (
+      fail({
+        lineName: !line.name && t('form.required'),
+        lineQty: !(line.quantity > 0) && t('form.positive'),
+        linePrice: (draftLine.price === '' || !(line.price >= 0)) && t('form.required'),
+      })
+    ) {
       return
     }
     if (editingLineId) {
@@ -277,15 +285,18 @@ export default function MarketManagement() {
   }
   function resetForm() {
     setEditingId(null); setTitle(''); setShop(''); setBuyerNames([]); setPaymentRows([]); setEntryStatus('complete'); setDate(todayLocal()); setNote('')
-    setLines([]); setDraftLine(newLine()); setEditingLineId(null); setItemSearch(''); setFiles([])
+    setLines([]); setDraftLine(newLine()); setEditingLineId(null); setItemSearch(''); setFiles([]); resetErrors()
   }
   function handleSubmit(event) {
     event.preventDefault()
-    if (draftLine.name.trim() || draftLine.quantity !== '' || draftLine.price !== '') { showAlert(t('market.finishDraftLine')); return }
-    if (!lines.length || lines.some(l => !l.name.trim() || !(Number(l.quantity) > 0) || l.price === '' || !(Number(l.price) >= 0)) || !buyerNames.length) {
-      showAlert(t('market.needAllLines'))
-      return
-    }
+    const draftOpen = draftLine.name.trim() || draftLine.quantity !== '' || draftLine.price !== ''
+    const badLine = lines.some(l => !l.name.trim() || !(Number(l.quantity) > 0) || l.price === '' || !(Number(l.price) >= 0))
+    // checked in page order: date, buyers, items
+    if (fail({
+      date: !date && t('form.pickDate'),
+      buyers: !buyerNames.length && t('market.redBuyer'),
+      lines: draftOpen ? t('market.redDraft') : (!lines.length ? t('market.redNoLines') : (badLine && t('market.needAllLines'))),
+    })) return
     setPreviewing(true)
   }
   async function confirmSave() {
@@ -385,23 +396,24 @@ export default function MarketManagement() {
       )}
       <div className="resident-panel">
         <h2>{editingId ? t('market.formEditTitle') : t('market.formAddTitle')}</h2>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="mk-step">
             <div className="mk-step-title">{t('market.infoTitle')}</div>
             <label className="mk-field">{t('market.titleLabel')}<input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('market.titlePlaceholder')} /></label>
             <label className="mk-field">{t('market.shopLabel')}<input value={shop} onChange={e => setShop(e.target.value)} placeholder={t('market.shopPlaceholder')} /></label>
-            <label className="mk-field">{t('market.date')}<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
+            <label className="mk-field">{t('market.date')}<Req /><input {...mark('date')} type="date" value={date} onChange={e => { setDate(e.target.value); clear('date') }} /></label>
+            <FieldError message={errors.date} />
           </div>
 
-          <div className="mk-step">
-            <div className="mk-step-title">{t('market.buyersLabel')}</div>
+          <div className="mk-step" {...(errors.buyers ? { 'data-error': 'true', className: 'mk-step field-error-box' } : {})}>
+            <div className="mk-step-title">{t('market.buyersLabel')}<Req /></div>
             <div className="mk-chips">
               {buyerChipNames.map(name => (
                 <button
                   key={name}
                   type="button"
                   className={`mk-chip${buyerNames.includes(name) ? ' on' : ''}`}
-                  onClick={() => setBuyerNames(current => current.includes(name) ? current.filter(n => n !== name) : [...current, name])}
+                  onClick={() => { clear('buyers'); setBuyerNames(current => current.includes(name) ? current.filter(n => n !== name) : [...current, name]) }}
                 >
                   {responsibleNames.includes(name) ? '★ ' : ''}{buyerLabel(name)}
                 </button>
@@ -413,6 +425,7 @@ export default function MarketManagement() {
                 {buyerOptions.filter(n => !buyerNames.includes(n)).map(name => <option key={name} value={name}>{responsibleNames.includes(name) ? t('market.responsibleTag') : ''}{buyerLabel(name)}{managers.includes(name) && !residentNames.includes(name) ? t('market.manualTag') : ''}</option>)}
               </select>
             </label>
+            <FieldError message={errors.buyers} />
             <div className="resident-actions" style={{ marginTop: 10 }}>
               <input value={managerName} onChange={e => setManagerName(e.target.value)} placeholder={t('market.newBuyerPlaceholder')} />
               <button type="button" className="text-button" onClick={addManager}>{t('market.addBuyer')}</button>
@@ -420,8 +433,9 @@ export default function MarketManagement() {
             </div>
           </div>
 
-          <h3 style={{ marginTop: 20 }}>{t('market.itemsHeading')}</h3>
-          <div className="mk-entry">
+          <h3 style={{ marginTop: 20 }}>{t('market.itemsHeading')}<Req /></h3>
+          <div className="mk-entry" {...(errors.lines ? { 'data-error': 'true', style: { borderColor: '#d92d20' } } : {})}>
+            <FieldError message={errors.lines} />
             <h3 style={{ margin: 0 }}>{editingLineId ? t('market.lineEditTitle') : t('market.lineAddTitle')}</h3>
 
             <div className="mk-step">
@@ -457,8 +471,9 @@ export default function MarketManagement() {
                 {showAllItems ? t('market.hideAllItems') : t('market.showAllItems', { count: items.length })}
               </button>
               <label className="mk-field">{t('market.selectedItem')}
-                <input value={draftLine.name} onChange={e => { updateDraft('name', e.target.value); updateDraft('itemId', '') }} placeholder={t('market.productNamePlaceholder')} />
+                <input {...mark('lineName')} value={draftLine.name} onChange={e => { updateDraft('name', e.target.value); updateDraft('itemId', ''); clear('lineName'); clear('lines') }} placeholder={t('market.productNamePlaceholder')} />
               </label>
+              <FieldError message={errors.lineName} />
               {selectedCatalogItem && (
                 <button type="button" className="mk-edit-name" onClick={() => renameItem(selectedCatalogItem)}>
                   {t('market.editNameBtn', { name: tv('marketItem', selectedCatalogItem.name) })}
@@ -472,7 +487,8 @@ export default function MarketManagement() {
 
             <div className="mk-step">
               <div className="mk-step-title"><span className="mk-num">{stepNumber(2)}</span>{t('market.step2')}</div>
-              <input className="mk-input" type="number" min="0.001" step="any" value={draftLine.quantity} onChange={e => updateDraft('quantity', e.target.value)} placeholder={t('market.quantityPlaceholder')} />
+              <input {...mark('lineQty', 'mk-input')} type="number" min="0.001" step="any" value={draftLine.quantity} onChange={e => { updateDraft('quantity', e.target.value); clear('lineQty'); clear('lines') }} placeholder={t('market.quantityPlaceholder')} />
+              <FieldError message={errors.lineQty} />
               <div className="mk-chips mk-chips-scroll" style={{ marginTop: 10 }}>
                 {UNITS.map(unit => (
                   <button key={unit} type="button" className={`mk-chip${draftLine.unit === unit ? ' on' : ''}`} onClick={() => updateDraft('unit', unit)}>
@@ -484,7 +500,8 @@ export default function MarketManagement() {
 
             <div className="mk-step">
               <div className="mk-step-title"><span className="mk-num">{stepNumber(3)}</span>{t('market.step3')}</div>
-              <input className="mk-input" type="number" min="0" step="any" value={draftLine.price} onChange={e => updateDraft('price', e.target.value)} placeholder={t('market.lineTotalPlaceholder')} />
+              <input {...mark('linePrice', 'mk-input')} type="number" min="0" step="any" value={draftLine.price} onChange={e => { updateDraft('price', e.target.value); clear('linePrice'); clear('lines') }} placeholder={t('market.lineTotalPlaceholder')} />
+              <FieldError message={errors.linePrice} />
             </div>
 
             <div className="mk-step">

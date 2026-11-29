@@ -306,3 +306,31 @@ export function prepareMonth(data, month) {
   const changed = filled.perHead || filled.students > 0 || filled.collectors > 0 || filled.team
   return { data: next, filled, changed }
 }
+
+// How many collector / handover records of this month carry this person (used to warn before a rename).
+export function countPersonRecords(data, month, personId) {
+  const batches = Object.values(((data.collections || {})[month] || {}).batches || {})
+  return batches.reduce((total, b) => {
+    const asCollector = b.collector && b.collector.id === personId ? 1 : 0
+    const asReceiver = (Array.isArray(b.handovers) ? b.handovers : []).filter((h) => h.to?.id === personId).length
+    return total + asCollector + asReceiver
+  }, 0)
+}
+
+// Puts the new name on this month's collector / handover records of that person (a spelling fix).
+export function withPersonNameInCollections(data, month, personId, name) {
+  const all = data.collections || {}
+  const entry = all[month]
+  if (!entry || !entry.batches) return data
+  const batches = {}
+  Object.entries(entry.batches).forEach(([id, b]) => {
+    batches[id] = {
+      ...b,
+      ...(b.collector && b.collector.id === personId ? { collector: { ...b.collector, name } } : {}),
+      ...(Array.isArray(b.handovers)
+        ? { handovers: b.handovers.map((h) => (h.to?.id === personId ? { ...h, to: { ...h.to, name } } : h)) }
+        : {}),
+    }
+  })
+  return { ...data, collections: { ...all, [month]: { ...entry, batches } } }
+}

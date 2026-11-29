@@ -53,42 +53,116 @@ function base64ToBytes(base64) {
   return bytes
 }
 
-// Builds the backup object: app localStorage keys + receipt files.
+// Builds the backup object: app localStorage keys (+ receipt files unless includeReceipts is false).
+// A backup without receipts has no "receipts" field, so restoring it keeps the receipts already on the phone.
 // Returns { backup, receiptCount, receiptsFailed }.
-export async function createBackup() {
+export async function createBackup({ includeReceipts = true } = {}) {
   let receipts = []
   let receiptsFailed = false
 
-  try {
-    const stored = await getAllReceipts()
-    for (const receipt of stored) {
-      const { file, ...meta } = receipt
-      if (!file) continue
-      receipts.push({
-        ...meta,
-        fileName: file.name || meta.name || '',
-        fileType: file.type || meta.type || '',
-        fileLastModified: file.lastModified || 0,
-        fileData: await blobToBase64(file),
-      })
+  if (includeReceipts) {
+    try {
+      const stored = await getAllReceipts()
+      for (const receipt of stored) {
+        const { file, ...meta } = receipt
+        if (!file) continue
+        receipts.push({
+          ...meta,
+          fileName: file.name || meta.name || '',
+          fileType: file.type || meta.type || '',
+          fileLastModified: file.lastModified || 0,
+          fileData: await blobToBase64(file),
+        })
+      }
+    } catch (error) {
+      console.error('Receipt backup error:', error)
+      receipts = []
+      receiptsFailed = true
     }
-  } catch (error) {
-    console.error('Receipt backup error:', error)
-    receipts = []
-    receiptsFailed = true
   }
 
-  return {
-    backup: {
-      app: BACKUP_APP_NAME,
-      version: BACKUP_VERSION,
-      backupDate: new Date().toISOString(),
-      storage: readAppStorage(),
-      receipts,
-    },
-    receiptCount: receipts.length,
-    receiptsFailed,
+  const backup = {
+    app: BACKUP_APP_NAME,
+    version: BACKUP_VERSION,
+    backupDate: new Date().toISOString(),
+    storage: readAppStorage(),
   }
+  if (includeReceipts) backup.receipts = receipts
+
+  return { backup, receiptCount: receipts.length, receiptsFailed }
+}
+
+// When the last real backup was taken. Kept under a key WITHOUT the "nargis-mess-" prefix
+// on purpose: backup/restore only touch prefixed keys, so restoring an old backup
+// never turns this date back.
+const LAST_BACKUP_KEY = 'nargis-last-backup-v1'
+const BACKUP_SNOOZE_KEY = 'nargis-backup-snooze-v1'
+export const BACKUP_REMIND_DAYS = 7
+
+export function markBackupDone(withReceipts) {
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, JSON.stringify({ at: new Date().toISOString(), withReceipts }))
+  } catch {
+    // not being able to remember the date must never break a backup
+  }
+}
+
+export function getLastBackup() {
+  try {
+    const value = JSON.parse(localStorage.getItem(LAST_BACKUP_KEY) || 'null')
+    return value && value.at ? value : null
+  } catch {
+    return null
+  }
+}
+
+// Whole days since the last backup, or null if there was never one.
+export function daysSinceBackup() {
+  const last = getLastBackup()
+  if (!last) return null
+  const days = Math.floor((Date.now() - new Date(last.at).getTime()) / 86400000)
+  return Number.isFinite(days) && days >= 0 ? days : 0
+}
+
+export function snoozeBackupReminder() {
+  try {
+    localStorage.setItem(BACKUP_SNOOZE_KEY, new Date().toLocaleDateString('en-CA'))
+  } catch {
+    // ignore
+  }
+}
+
+// The dashboard reminder shows when there is data, the last backup is older than a week
+// (or there never was one) and it was not snoozed today.
+export function shouldRemindBackup(hasData) {
+  if (!hasData) return false
+  try {
+    if (localStorage.getItem(BACKUP_SNOOZE_KEY) === new Date().toLocaleDateString('en-CA')) return false
+  } catch {
+    // ignore
+  }
+  const days = daysSinceBackup()
+  return days === null || days >= BACKUP_REMIND_DAYS
+}
+
+// Asks the browser not to clear this app's data when the phone is short of space.
+// Not every browser agrees; asking is free.
+export async function requestPersistentStorage() {
+  try {
+    if (navigator.storage?.persist) return await navigator.storage.persist()
+  } catch {
+    // ignore
+  }
+  return false
+}
+
+export async function isStoragePersistent() {
+  try {
+    if (navigator.storage?.persisted) return await navigator.storage.persisted()
+  } catch {
+    // ignore
+  }
+  return null
 }
 
 // Reads and validates backup text WITHOUT changing anything.

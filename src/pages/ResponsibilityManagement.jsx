@@ -1,3 +1,5 @@
+import { useFormErrors } from '../hooks/useFormErrors.js'
+import { FieldError } from '../components/FormBits.jsx'
 import { useMemo, useState } from 'react'
 import { useMessData } from '../store/messData.js'
 import { useDialog } from '../hooks/useDialog.js'
@@ -8,7 +10,9 @@ import {
   getMonthResponsibility,
   withMonthRole,
   withCopiedMonth,
+  withMonthName,
 } from '../utils/responsibility.js'
+import { countPersonRecords, withPersonNameInCollections } from '../utils/collection.js'
 
 // "This month's duties": the people (usually about 20, from different batches) who
 // run the mess this month. Managers hold the accounts and the main money; assistants
@@ -16,6 +20,7 @@ import {
 function ResponsibilityManagement() {
   const { t } = useLanguage()
   const { showAlert, showConfirm } = useDialog()
+  const { errors, fail, clear, reset, mark } = useFormErrors()
   const [data, updateMessData] = useMessData()
   const [month, setMonth] = useState(currentMonthKey)
   const [name, setName] = useState('')
@@ -55,17 +60,30 @@ function ResponsibilityManagement() {
     updateMessData(withMonthRole(data, month, resident, role))
   }
 
+  // Rename inside this month only. If the person already has collection records this month,
+  // ask: a spelling fix (new name everywhere this month) or a different person (add a new row).
+  async function renamePerson(person, value) {
+    const next = value.trim()
+    if (!next) {
+      fail({ [`name-${person.id}`]: t('form.required') })
+      return
+    }
+    if (next === person.name) return
+    const records = countPersonRecords(data, month, person.id)
+    if (records > 0) {
+      const spelling = await showConfirm(t('resp.renameWarn', { name: person.name, count: records }))
+      if (!spelling) return
+      updateMessData(withPersonNameInCollections(withMonthName(data, month, person.id, next), month, person.id, next))
+      return
+    }
+    updateMessData(withMonthName(data, month, person.id, next))
+  }
+
   async function addPerson(event) {
     event.preventDefault()
     const cleanName = name.trim()
-    if (!cleanName) {
-      await showAlert(t('resp.nameRequired'))
-      return
-    }
-    if (!batchName) {
-      await showAlert(t('resp.batchRequired'))
-      return
-    }
+    if (fail({ name: !cleanName && t('resp.nameRequired'), batch: !batchName && t('resp.batchRequired') })) return
+    reset()
     const existing = residents.find(
       (item) =>
         item.name.trim().toLowerCase() === cleanName.toLowerCase() && item.room === batchName
@@ -155,18 +173,24 @@ function ResponsibilityManagement() {
 
       <div className="resident-panel">
         <h3>{t('resp.addTitle')}</h3>
-        <form onSubmit={addPerson} className="resident-toolbar">
+        <form onSubmit={addPerson} className="resident-toolbar" noValidate>
           <input
-            className="resident-search"
+            {...mark('name', 'resident-search')}
             type="text"
-            placeholder={t('resp.namePlaceholder')}
+            placeholder={t('resp.namePlaceholder') + ' *'}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value)
+              clear('name')
+            }}
           />
           <select
-            className="role-select"
+            {...mark('batch', 'role-select')}
             value={batchName}
-            onChange={(event) => setBatchName(event.target.value)}
+            onChange={(event) => {
+              setBatchName(event.target.value)
+              clear('batch')
+            }}
             aria-label={t('resp.colBatch')}
           >
             <option value="">{t('resp.pickBatch')}</option>
@@ -186,11 +210,16 @@ function ResponsibilityManagement() {
           <button type="submit" className="primary-button">
             {t('resp.add')}
           </button>
+          <div style={{ flex: '1 1 100%' }}>
+            <FieldError message={errors.name} />
+            <FieldError message={errors.batch} />
+          </div>
         </form>
       </div>
 
       <div className="resident-panel">
         <h3>{t('resp.listTitle', { count: team.length })}</h3>
+        <small className="dash-muted">{t('resp.nameHint')}</small>
 
         <div className="table-wrap">
           <table className="history-table">
@@ -205,7 +234,22 @@ function ResponsibilityManagement() {
             <tbody>
               {team.map((person) => (
                 <tr key={person.id}>
-                  <td><strong>{person.role === 'manager' ? '★ ' : ''}{person.name}</strong></td>
+                  <td>
+                    <div className="resp-name-cell">
+                      {person.role === 'manager' && <span aria-hidden="true">★</span>}
+                      <input
+                        key={`${month}-${person.id}-${person.name}`}
+                        {...mark(`name-${person.id}`, 'resp-name-input')}
+                        type="text"
+                        defaultValue={person.name}
+                        aria-label={t('resp.colName')}
+                        onChange={() => clear(`name-${person.id}`)}
+                        onBlur={(event) => renamePerson(person, event.target.value)}
+                        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                      />
+                    </div>
+                    <FieldError message={errors[`name-${person.id}`]} />
+                  </td>
                   <td>{person.resident.room || '—'}</td>
                   <td>{roleSelect(person.resident, person.role)}</td>
                 </tr>

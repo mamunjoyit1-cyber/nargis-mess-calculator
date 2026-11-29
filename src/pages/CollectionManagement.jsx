@@ -1,4 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useFormErrors } from '../hooks/useFormErrors.js'
+import { FieldError } from '../components/FormBits.jsx'
 import { useMessData } from '../store/messData.js'
 import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
@@ -55,6 +57,7 @@ function CollectionManagement() {
   const [forms, setForms] = useState({})
   const [payForms, setPayForms] = useState({})
   const [openRows, setOpenRows] = useState({})
+  const { errors, fail, clear, mark } = useFormErrors()
   const isPhone = usePhone()
 
   const result = useMemo(() => computeCollection(data, month), [data, month])
@@ -67,13 +70,21 @@ function CollectionManagement() {
 
   function savePerHead(value) {
     const amount = Number(value)
-    if (!Number.isFinite(amount) || amount <= 0 || amount === result.perHead) return
+    if (!Number.isFinite(amount) || amount <= 0) {
+      fail({ perHead: t('form.positive') })
+      return
+    }
+    if (amount === result.perHead) return
     updateMessData(withPerHead(data, month, amount))
   }
 
   function saveStudents(row, value) {
     const count = Number(value)
-    if (value === '' || !Number.isInteger(count) || count < 0 || count === row.students) return
+    if (value === '' || !Number.isInteger(count) || count < 0) {
+      fail({ [`students-${row.batch.id}`]: t('form.required') })
+      return
+    }
+    if (count === row.students) return
     updateMessData(withStudents(data, month, row.batch.id, count))
   }
 
@@ -101,20 +112,17 @@ function CollectionManagement() {
     const form = payFormFor(row)
     const count = Number(form.count)
     const amount = Number(form.amount)
-    if (row.students <= 0) {
-      await showAlert(t('coll.setStudents'))
-      return
-    }
-    if (!Number.isInteger(count) || count <= 0) {
-      await showAlert(t('coll.badCount'))
-      return
-    }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      await showAlert(t('coll.badAmount'))
-      return
-    }
-    if (count > row.dueCount) {
-      await showAlert(t('coll.tooManyPeople', { rest: row.dueCount }))
+    const id = row.batch.id
+    const countBad = !Number.isInteger(count) || count <= 0
+    if (
+      fail({
+        [`students-${id}`]: row.students <= 0 && t('coll.setStudents'),
+        [`count-${id}`]:
+          row.students > 0 &&
+          (countBad ? t('coll.badCount') : count > row.dueCount && t('coll.tooManyPeople', { rest: row.dueCount })),
+        [`amount-${id}`]: (!Number.isFinite(amount) || amount <= 0) && t('coll.badAmount'),
+      })
+    ) {
       return
     }
     const payment = { id: newId(), date: form.date || todayLocal(), count, amount }
@@ -152,12 +160,14 @@ function CollectionManagement() {
   async function addHandover(row) {
     const form = formFor(row)
     const amount = Number(form.amount)
-    if (!Number.isFinite(amount) || amount <= 0) {
-      await showAlert(t('coll.badAmount'))
-      return
-    }
-    if (amount > row.withCollector) {
-      await showAlert(t('coll.tooMuch', { rest: money(row.withCollector) }))
+    if (
+      fail({
+        [`hand-${row.batch.id}`]:
+          !Number.isFinite(amount) || amount <= 0
+            ? t('coll.badAmount')
+            : amount > row.withCollector && t('coll.tooMuch', { rest: money(row.withCollector) }),
+      })
+    ) {
       return
     }
     const to = receivers.find((p) => String(p.id) === form.to) || null
@@ -206,7 +216,12 @@ function CollectionManagement() {
           placeholder={t('coll.quickCount')}
           aria-label={`${row.batch.name} · ${t('coll.payCount')}`}
           value={pay.count}
-          onChange={(event) => setPayForm(row, { count: event.target.value })}
+          {...mark(`count-${row.batch.id}`)}
+          onChange={(event) => {
+            setPayForm(row, { count: event.target.value })
+            clear(`count-${row.batch.id}`)
+            clear(`amount-${row.batch.id}`)
+          }}
           onKeyDown={enter}
         />
         <input
@@ -216,7 +231,11 @@ function CollectionManagement() {
           placeholder={t('coll.quickAmount')}
           aria-label={`${row.batch.name} · ${t('coll.payAmount')}`}
           value={pay.amount}
-          onChange={(event) => setPayForm(row, { amount: event.target.value })}
+          {...mark(`amount-${row.batch.id}`)}
+          onChange={(event) => {
+            setPayForm(row, { amount: event.target.value })
+            clear(`amount-${row.batch.id}`)
+          }}
           onKeyDown={enter}
         />
         {withDate && (
@@ -230,6 +249,8 @@ function CollectionManagement() {
         <button type="button" className="primary-button" onClick={() => addPayment(row)}>
           {withDate ? t('coll.payAdd') : t('coll.quickAdd')}
         </button>
+        <FieldError message={errors[`count-${row.batch.id}`]} />
+        <FieldError message={errors[`amount-${row.batch.id}`]} />
       </div>
     )
   }
@@ -261,9 +282,12 @@ function CollectionManagement() {
           type="number"
           min="1"
           defaultValue={result.perHead}
+          {...mark('perHead')}
+          onChange={() => clear('perHead')}
           onBlur={(event) => savePerHead(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
         />
+        <FieldError message={errors.perHead} />
         <small>{t('coll.perHeadHint')}</small>
         <button type="button" onClick={prepareThisMonth} style={{ marginTop: 10 }}>
           {t('coll.prepare')}
@@ -333,7 +357,6 @@ function CollectionManagement() {
                       </td>
                       <td>
                         <input
-                          className="coll-students-input"
                           key={`${month}-${row.batch.id}-${row.students}`}
                           type="number"
                           min="0"
@@ -341,9 +364,12 @@ function CollectionManagement() {
                           inputMode="numeric"
                           defaultValue={row.students}
                           aria-label={`${row.batch.name} · ${t('coll.colStudents')}`}
+                          {...mark(`students-${row.batch.id}`, 'coll-students-input')}
+                          onChange={() => clear(`students-${row.batch.id}`)}
                           onBlur={(event) => saveStudents(row, event.target.value)}
                           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
                         />
+                        <FieldError message={errors[`students-${row.batch.id}`]} />
                       </td>
                       <td className="coll-hide-phone">{money(result.perHead)}</td>
                       <td className="coll-hide-phone">{money(row.expected)}</td>
@@ -421,7 +447,11 @@ function CollectionManagement() {
                               min="1"
                               placeholder={t('coll.amount')}
                               value={formFor(row).amount}
-                              onChange={(event) => setForm(row, { amount: event.target.value })}
+                              {...mark(`hand-${row.batch.id}`)}
+                              onChange={(event) => {
+                                setForm(row, { amount: event.target.value })
+                                clear(`hand-${row.batch.id}`)
+                              }}
                             />
                             <input
                               type="date"
@@ -443,6 +473,7 @@ function CollectionManagement() {
                             <button type="button" className="primary-button" onClick={() => addHandover(row)}>
                               {t('coll.add')}
                             </button>
+                            <FieldError message={errors[`hand-${row.batch.id}`]} />
                           </div>
                         </td>
                       </tr>

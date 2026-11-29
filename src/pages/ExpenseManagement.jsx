@@ -1,9 +1,14 @@
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
+import { useFormErrors } from '../hooks/useFormErrors.js'
+import { FieldError, Req } from '../components/FormBits.jsx'
 
 const STORAGE_KEY = 'nargis-mess-expenses-v1'
+// Names to pick from (saved edits) and default names the owner removed.
+const ITEM_KEY = 'nargis-mess-expense-items-v1'
+const REMOVED_KEY = 'nargis-mess-expense-items-removed-v1'
 
 // "বাজার" is no longer chosen here (shopping goes in the Market page); old records keep it.
 const legacyCategory = 'বাজার'
@@ -16,6 +21,62 @@ const categories = [
   'রক্ষণাবেক্ষণ',
   'অন্যান্য',
 ]
+
+// Starting list of regular expenses. Ids are index based: only ever add NEW names at the END.
+const DEFAULT_EXPENSE_NAMES = [
+  ['বিদ্যুৎ বিল', 'বিদ্যুৎ'],
+  ['পানির বিল', 'পানি'],
+  ['বাড়ি ভাড়া', 'বাড়ি ভাড়া'],
+  ['বাবুর্চির বেতন', 'অন্যান্য'],
+  ['বুয়া / পরিচ্ছন্নকর্মীর বেতন', 'অন্যান্য'],
+  ['গার্ড / দারোয়ানের বেতন', 'অন্যান্য'],
+  ['গ্যাস বিল', 'গ্যাস'],
+  ['যাতায়াত / রিকশা ভাড়া', 'পরিবহন'],
+  ['মালামাল আনা-নেওয়ার ভাড়া', 'পরিবহন'],
+  ['বৈদ্যুতিক মেরামত', 'রক্ষণাবেক্ষণ'],
+  ['পানির লাইন / কল / ট্যাংক মেরামত', 'রক্ষণাবেক্ষণ'],
+  ['মোটর / পাম্প মেরামত', 'রক্ষণাবেক্ষণ'],
+  ['চুলা ও রান্নার সরঞ্জাম মেরামত', 'রক্ষণাবেক্ষণ'],
+  ['পানির ফিল্টার পরিষ্কার / বদল', 'রক্ষণাবেক্ষণ'],
+  ['ইন্টারনেট বিল', 'অন্যান্য'],
+  ['মোবাইল রিচার্জ', 'অন্যান্য'],
+  ['ছাপা-কাগজ-স্টেশনারি', 'অন্যান্য'],
+  ['ওষুধ / প্রাথমিক চিকিৎসা', 'অন্যান্য'],
+  ['বিশেষ খাবার বা অনুষ্ঠান', 'অন্যান্য'],
+  ['বাসনপত্র ও সরঞ্জাম কেনা', 'অন্যান্য'],
+  ['অন্যান্য খরচ', 'অন্যান্য'],
+].map(([name, category], index) => ({ id: `exp-default-${index}`, name, category }))
+
+const nameKey = (name) => String(name || '').trim().toLowerCase()
+
+function readJsonList(key) {
+  try {
+    const list = JSON.parse(localStorage.getItem(key) || '[]')
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
+function loadExpenseItems() {
+  const removed = readJsonList(REMOVED_KEY)
+  const byName = new Map()
+  DEFAULT_EXPENSE_NAMES.forEach((item) => {
+    if (!removed.includes(nameKey(item.name))) byName.set(nameKey(item.name), item)
+  })
+  readJsonList(ITEM_KEY).forEach((item) => {
+    const key = nameKey(item?.name)
+    if (key) byName.set(key, { ...byName.get(key), ...item })
+  })
+  return Array.from(byName.values())
+}
+
+function previousMonthOf(dateText) {
+  const [year, month] = String(dateText || '').slice(0, 7).split('-').map(Number)
+  if (!year || !month) return ''
+  const d = new Date(year, month - 2, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
 
 function isDemoExpense(item) {
   return (
@@ -52,8 +113,15 @@ function readExpenses() {
 
 function ExpenseManagement() {
   const { t, tv } = useLanguage()
-  const { showAlert, showConfirm } = useDialog()
+  const { showAlert, showConfirm, showPrompt } = useDialog()
+  const { errors, fail, clear, reset, mark } = useFormErrors()
+  const formRef = useRef(null)
   const [expenses, setExpenses] = useState(readExpenses)
+  const [items, setItems] = useState(loadExpenseItems)
+  const [itemSearch, setItemSearch] = useState('')
+  const [showAllNames, setShowAllNames] = useState(false)
+  const [newNameOpen, setNewNameOpen] = useState(false)
+  const [newName, setNewName] = useState('')
   
   const [markets] = useState(() => {
     try {
@@ -87,7 +155,7 @@ function ExpenseManagement() {
     () => [...marketExpenses, ...expenses],
     [marketExpenses, expenses]
   )
-const [search, setSearch] = useState('')
+  const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -105,6 +173,100 @@ const [search, setSearch] = useState('')
   function saveExpenses(nextExpenses) {
     setExpenses(nextExpenses)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextExpenses))
+  }
+
+  function saveItems(next) {
+    setItems(next)
+    localStorage.setItem(ITEM_KEY, JSON.stringify(next))
+  }
+
+  const chosenItem = items.find((item) => nameKey(item.name) === nameKey(form.title))
+
+  function pickItem(item) {
+    setForm((previous) => ({ ...previous, title: item.name, category: item.category || previous.category }))
+    clear('title')
+  }
+
+  // Names bought most often (counted in the saved records), topped up with the first names of the list.
+  const quickItems = useMemo(() => {
+    const counts = {}
+    expenses.forEach((expense) => {
+      const key = nameKey(expense.title)
+      if (key) counts[key] = (counts[key] || 0) + 1
+    })
+    const popular = items
+      .filter((item) => counts[nameKey(item.name)])
+      .sort((a, b) => counts[nameKey(b.name)] - counts[nameKey(a.name)])
+      .slice(0, 8)
+    const rest = items.filter((item) => !popular.includes(item)).slice(0, Math.max(0, 8 - popular.length))
+    return [...popular, ...rest]
+  }, [expenses, items])
+
+  // Last month's regular expenses (one chip per name, the latest one): tap = name, category and amount are filled.
+  const lastMonthExpenses = useMemo(() => {
+    const prev = previousMonthOf(form.date)
+    if (!prev) return []
+    const byTitle = new Map()
+    expenses
+      .filter((expense) => String(expense.date || '').startsWith(prev))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .forEach((expense) => byTitle.set(nameKey(expense.title), expense))
+    return Array.from(byTitle.values())
+  }, [expenses, form.date])
+
+  const shownItems = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase()
+    return items.filter(
+      (item) => !q || `${item.name} ${tv('expenseItem', item.name)}`.toLowerCase().includes(q)
+    )
+  }, [items, itemSearch, tv])
+
+  function addNewName() {
+    const name = newName.trim()
+    if (!name) {
+      fail({ newName: t('form.required') })
+      return
+    }
+    if (items.some((item) => nameKey(item.name) === nameKey(name))) {
+      fail({ newName: t('expense.nameExists') })
+      return
+    }
+    const item = { id: `exp-${Date.now()}`, name, category: form.category }
+    saveItems([...items, item])
+    localStorage.setItem(
+      REMOVED_KEY,
+      JSON.stringify(readJsonList(REMOVED_KEY).filter((key) => key !== nameKey(name)))
+    )
+    pickItem(item)
+    setNewName('')
+    setNewNameOpen(false)
+    reset()
+  }
+
+  async function renameChosen() {
+    if (!chosenItem) return
+    const name = ((await showPrompt(t('expense.promptRename'), chosenItem.name)) || '').trim()
+    if (!name || name === chosenItem.name) return
+    if (items.some((item) => item.id !== chosenItem.id && nameKey(item.name) === nameKey(name))) {
+      showAlert(t('expense.nameExists'))
+      return
+    }
+    // a renamed default is saved as an edited copy; the old default name is hidden so it does not come back
+    if (chosenItem.id.startsWith('exp-default-')) {
+      const removed = readJsonList(REMOVED_KEY)
+      localStorage.setItem(REMOVED_KEY, JSON.stringify([...new Set([...removed, nameKey(chosenItem.name)])]))
+    }
+    saveItems(items.map((item) => (item.id === chosenItem.id ? { ...item, id: item.id, name } : item)))
+    setForm((previous) => ({ ...previous, title: name }))
+  }
+
+  async function removeChosen() {
+    if (!chosenItem) return
+    if (!(await showConfirm(t('expense.confirmDeleteName', { name: chosenItem.name }), { danger: true }))) return
+    const removed = readJsonList(REMOVED_KEY)
+    localStorage.setItem(REMOVED_KEY, JSON.stringify([...new Set([...removed, nameKey(chosenItem.name)])]))
+    saveItems(items.filter((item) => item.id !== chosenItem.id))
+    setForm((previous) => ({ ...previous, title: '' }))
   }
 
   const totalExpense = allExpenses.reduce(
@@ -138,7 +300,9 @@ const [search, setSearch] = useState('')
   function openAddForm() {
     setForm({ ...emptyForm })
     setEditingId(null)
+    reset()
     setShowForm(true)
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
 
   function openEditForm(expense) {
@@ -155,7 +319,9 @@ const [search, setSearch] = useState('')
       note: expense.note || '',
     })
     setEditingId(expense.id)
+    reset()
     setShowForm(true)
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
 
   function saveExpense(event) {
@@ -164,13 +330,14 @@ const [search, setSearch] = useState('')
     const title = form.title.trim()
     const amount = Number(form.amount)
 
-    if (!title) {
-      showAlert(t('expense.needTitle'))
-      return
-    }
-
-    if (!Number.isFinite(amount) || amount <= 0) {
-      showAlert(t('expense.badAmount'))
+    // checked in the order the fields appear: the first wrong one is scrolled to
+    if (
+      fail({
+        title: !title && t('expense.needTitleRed'),
+        amount: (!Number.isFinite(amount) || amount <= 0) && t('form.positive'),
+        date: !form.date && t('form.pickDate'),
+      })
+    ) {
       return
     }
 
@@ -194,6 +361,7 @@ const [search, setSearch] = useState('')
     setShowForm(false)
     setEditingId(null)
     setForm({ ...emptyForm })
+    reset()
   }
 
   async function deleteExpense(expense) {
@@ -213,6 +381,7 @@ const [search, setSearch] = useState('')
     setShowForm(false)
     setEditingId(null)
     setForm({ ...emptyForm })
+    reset()
   }
 
   return (
@@ -246,69 +415,186 @@ const [search, setSearch] = useState('')
       </div>
 
       {showForm && (
-        <div className="resident-modal-backdrop">
-          <div className="resident-modal">
-            <h3>{editingId !== null ? t('expense.formEditTitle') : t('expense.formAddTitle')}</h3>
+        <div className="resident-panel" ref={formRef}>
+          <h2>{editingId !== null ? t('expense.formEditTitle') : t('expense.formAddTitle')}</h2>
 
-            <form onSubmit={saveExpense}>
-              <label>{t('expense.nameLabel')}</label>
-              <input
-                type="text"
-                value={form.title}
-                onChange={(event) => updateForm('title', event.target.value)}
-                placeholder={t('expense.namePlaceholder')}
-                required
-              />
+          <form onSubmit={saveExpense} noValidate>
+            <div className="mk-step" {...(errors.title ? { 'data-error': 'true', className: 'mk-step field-error-box' } : {})}>
+              <div className="mk-step-title"><span className="mk-num">1</span>{t('expense.step1')}<Req /></div>
 
-              <label>{t('expense.category')}</label>
-              <select
-                value={form.category}
-                onChange={(event) => updateForm('category', event.target.value)}
-              >
-                {(categories.includes(form.category) ? categories : [form.category, ...categories]).map((category) => (
-                  <option key={category} value={category}>
-                    {tv('category', category)}
-                  </option>
+              {lastMonthExpenses.length > 0 && editingId === null && (
+                <>
+                  <div className="mk-quick-label">{t('expense.fromLastMonth')}</div>
+                  <div className="mk-chips mk-chips-scroll">
+                    {lastMonthExpenses.map((expense) => (
+                      <button
+                        key={expense.id}
+                        type="button"
+                        className="mk-chip"
+                        onClick={() => {
+                          setForm((previous) => ({
+                            ...previous,
+                            title: expense.title,
+                            category: expense.category,
+                            amount: String(expense.amount),
+                          }))
+                          clear('title')
+                          clear('amount')
+                        }}
+                      >
+                        {tv('expenseItem', expense.title)} · ৳{Number(expense.amount).toLocaleString('en-IN')}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div className="mk-quick-label">{t('expense.frequent')}</div>
+              <div className="mk-chips mk-chips-scroll">
+                {quickItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`mk-chip${nameKey(form.title) === nameKey(item.name) ? ' on' : ''}`}
+                    onClick={() => pickItem(item)}
+                  >
+                    {tv('expenseItem', item.name)}
+                  </button>
                 ))}
-              </select>
-
-              <label>{t('expense.amountLabel')}</label>
-              <input
-                type="number"
-                min="1"
-                step="0.01"
-                value={form.amount}
-                onChange={(event) => updateForm('amount', event.target.value)}
-                placeholder={t('expense.amountPlaceholder')}
-                required
-              />
-
-              <label>{t('expense.date')}</label>
-              <input
-                type="date"
-                value={form.date}
-                onChange={(event) => updateForm('date', event.target.value)}
-                required
-              />
-
-              <label>{t('expense.note')}</label>
-              <input
-                type="text"
-                value={form.note}
-                onChange={(event) => updateForm('note', event.target.value)}
-                placeholder={t('expense.notePlaceholder')}
-              />
-
-              <div className="resident-actions">
-                <button type="submit" className="primary-button">
-                  {editingId !== null ? t('common.update') : t('common.save')}
-                </button>
-                <button type="button" onClick={cancelForm}>
-                  {t('common.cancel')}
-                </button>
               </div>
-            </form>
-          </div>
+
+              <button type="button" className="mk-toggle" onClick={() => setShowAllNames((value) => !value)}>
+                {showAllNames || itemSearch.trim() ? t('expense.hideAll') : t('expense.showAll')}
+              </button>
+              <input
+                className="mk-input"
+                value={itemSearch}
+                onChange={(event) => setItemSearch(event.target.value)}
+                placeholder={t('expense.searchName')}
+              />
+              {(showAllNames || itemSearch.trim() !== '') && (
+                <div className="mk-grid">
+                  {shownItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mk-chip${nameKey(form.title) === nameKey(item.name) ? ' on' : ''}`}
+                      onClick={() => pickItem(item)}
+                    >
+                      {tv('expenseItem', item.name)}
+                    </button>
+                  ))}
+                  {shownItems.length === 0 && <span className="dash-muted">{t('expense.noMatch')}</span>}
+                </div>
+              )}
+
+              <label className="mk-field">
+                {t('expense.nameLabel')}<Req />
+                <input
+                  {...mark('title')}
+                  type="text"
+                  value={form.title}
+                  onChange={(event) => {
+                    updateForm('title', event.target.value)
+                    clear('title')
+                  }}
+                  placeholder={t('expense.namePlaceholder')}
+                />
+              </label>
+              <FieldError message={errors.title} />
+
+              {chosenItem && (
+                <div className="resident-actions" style={{ marginTop: 8 }}>
+                  <button type="button" className="text-button" onClick={renameChosen}>{t('expense.renameName')}</button>
+                  <button type="button" className="text-button" onClick={removeChosen}>{t('expense.deleteName')}</button>
+                </div>
+              )}
+
+              <button type="button" className="mk-add-item" onClick={() => setNewNameOpen((value) => !value)}>
+                {t('expense.newName')}
+              </button>
+              {newNameOpen && (
+                <div className="resident-actions" style={{ marginTop: 8 }}>
+                  <input
+                    {...mark('newName')}
+                    value={newName}
+                    onChange={(event) => {
+                      setNewName(event.target.value)
+                      clear('newName')
+                    }}
+                    placeholder={t('expense.newNamePlaceholder')}
+                  />
+                  <button type="button" className="text-button" onClick={addNewName}>{t('expense.addNameBtn')}</button>
+                  <FieldError message={errors.newName} />
+                </div>
+              )}
+
+              <label className="mk-field">
+                {t('expense.category')}
+                <select value={form.category} onChange={(event) => updateForm('category', event.target.value)}>
+                  {(categories.includes(form.category) ? categories : [form.category, ...categories]).map((category) => (
+                    <option key={category} value={category}>{tv('category', category)}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="mk-step">
+              <div className="mk-step-title"><span className="mk-num">2</span>{t('expense.step2')}<Req /></div>
+              <label className="mk-field">
+                {t('expense.amountLabel')}
+                <input
+                  {...mark('amount')}
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={form.amount}
+                  onChange={(event) => {
+                    updateForm('amount', event.target.value)
+                    clear('amount')
+                  }}
+                  placeholder={t('expense.amountPlaceholder')}
+                />
+              </label>
+              <FieldError message={errors.amount} />
+            </div>
+
+            <div className="mk-step">
+              <div className="mk-step-title"><span className="mk-num">3</span>{t('expense.step3')}</div>
+              <label className="mk-field">
+                {t('expense.date')}<Req />
+                <input
+                  {...mark('date')}
+                  type="date"
+                  value={form.date}
+                  onChange={(event) => {
+                    updateForm('date', event.target.value)
+                    clear('date')
+                  }}
+                />
+              </label>
+              <FieldError message={errors.date} />
+              <label className="mk-field">
+                {t('expense.note')}
+                <input
+                  type="text"
+                  value={form.note}
+                  onChange={(event) => updateForm('note', event.target.value)}
+                  placeholder={t('expense.notePlaceholder')}
+                />
+              </label>
+            </div>
+
+            <div className="resident-actions">
+              <button type="submit" className="primary-button">
+                {editingId !== null ? t('common.update') : t('common.save')}
+              </button>
+              <button type="button" onClick={cancelForm}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

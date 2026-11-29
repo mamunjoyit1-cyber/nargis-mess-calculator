@@ -19,6 +19,7 @@ import { displayMessName } from './utils/messName.js'
 import { getMonthResponsibility } from './utils/responsibility.js'
 import NavIcon from './components/NavIcon.jsx'
 import { computeCollection, computeManagerCash } from './utils/collection.js'
+import { shouldRemindBackup, snoozeBackupReminder, daysSinceBackup } from './services/backupService.js'
 import { monthTotals, percentChange, previousMonth, topItems } from './utils/dashboardStats.js'
 
 // Order of the sidebar and the More sheet: the pages used every day come first.
@@ -225,6 +226,12 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
     [data, selectedMonth]
   )
 
+  const hasAnyData =
+    deposits.length + expenses.length + markets.length > 0 ||
+    Object.keys(data.collections || {}).length > 0
+  const [remindBackup, setRemindBackup] = useState(() => shouldRemindBackup(hasAnyData))
+  const [backupDays] = useState(() => daysSinceBackup())
+
   const cash = useMemo(
     () => computeManagerCash(data, selectedMonth, expenses, markets),
     [data, selectedMonth, expenses, markets]
@@ -323,6 +330,33 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
 
   return (
     <div className="dashboard-page">
+
+      {remindBackup && (
+        <section className="backup-reminder" role="alert">
+          <div>
+            <strong>{t('dash.backupTitle')}</strong>
+            <div>
+              {backupDays === null
+                ? t('dash.backupNever')
+                : t('dash.backupOld', { days: backupDays })}
+            </div>
+          </div>
+          <div className="backup-reminder-actions">
+            <button type="button" className="primary-button" onClick={() => changePage('সেটিংস')}>
+              {t('dash.backupNow')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                snoozeBackupReminder()
+                setRemindBackup(false)
+              }}
+            >
+              {t('dash.backupLater')}
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="welcome-section dash-hero">
         <div className="dash-hero-brand">

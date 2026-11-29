@@ -1175,3 +1175,30 @@
   .dash-cash-grid { grid-template-columns: 1fr 1fr; }
   .dash-cash-main { grid-column: 1 / -1; }
 }
+
+/* Dashboard: backup reminder */
+.backup-reminder {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  margin-bottom: 16px; padding: 12px 14px; border-radius: 12px;
+  background: #fff7e0; border: 1px solid #f2d27a; color: #5c4300; font-size: 14px;
+}
+.backup-reminder strong { display: block; color: #7a4b00; }
+.backup-reminder-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Forms: red field + message + required star (hooks/useFormErrors.js, components/FormBits.jsx) */
+.field-error,
+.mk-field input.field-error,
+.mk-field select.field-error,
+input.field-error,
+select.field-error,
+textarea.field-error { border-color: #d92d20 !important; background: #fff6f5 !important; box-shadow: 0 0 0 2px rgba(217, 45, 32, 0.12); }
+.mk-step.field-error, .field-error-box { border: 1.5px solid #d92d20; background: #fff6f5; border-radius: 12px; }
+.field-error-text { color: #b42318; font-size: 12.5px; margin-top: 4px; font-weight: 600; }
+.req-star { color: #d92d20; margin-left: 3px; font-weight: 700; }
+
+.coll-entry .field-error-text, .coll-form .field-error-text { flex: 1 1 100%; }
+.coll-students-input.field-error { border-color: #d92d20; }
+
+/* Duty page: the name can be changed in the row (this month only) */
+.resp-name-cell { display: flex; align-items: center; gap: 6px; }
+.resp-name-input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid #dfe4ec; border-radius: 8px; font: inherit; font-weight: 600; background: #fff; }
