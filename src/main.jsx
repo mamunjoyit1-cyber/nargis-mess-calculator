@@ -19,6 +19,7 @@ import DialogProvider from './components/DialogProvider.jsx'
 import UpdateNotice from './components/UpdateNotice.jsx'
 import { requestPersistentStorage } from './services/backupService.js'
 import CloudGate from './cloud/CloudGate.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { installStorageWatch } from './cloud/cloud.js'
 
 // Notes every save to the phone's data so it can be sent to the cloud (no page needs changing).
@@ -28,9 +29,11 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <LanguageProvider>
       <DialogProvider>
-        <CloudGate>
-          <App />
-        </CloudGate>
+        <ErrorBoundary>
+          <CloudGate>
+            <App />
+          </CloudGate>
+        </ErrorBoundary>
         <UpdateNotice />
       </DialogProvider>
     </LanguageProvider>
