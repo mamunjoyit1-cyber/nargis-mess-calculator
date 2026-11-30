@@ -1278,3 +1278,15 @@ tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
 
 .help-box summary { cursor: pointer; padding: 4px 0; }
 .help-box ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+
+.live-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.live-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: contain; flex: none; }
+.live-brand h1 { margin: 0; font-size: 1.3rem; line-height: 1.2; }
+.live-brand small { display: block; color: #6b7280; margin-top: 2px; }
+.live-badge { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; font-weight: 700; color: #166534; background: #dcfce7; border-radius: 999px; padding: 2px 8px; margin-top: 4px; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+
+.live-head { flex-wrap: nowrap; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; margin-bottom: 12px; }
+.live-head-actions { flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+.live-head-actions button { padding: 6px 12px; font-size: .85rem; min-height: 0; white-space: nowrap; }
+.live-brand h1 { overflow-wrap: anywhere; }

@@ -60,6 +60,9 @@ export default function LiveView() {
     return { collection, cash, team, monthExpenses, monthMarkets, payments, deadline: getDeadline(data, month), today: todayKey() }
   }, [view, month])
 
+  // "Expected" and "unpaid" cards appear only once something has been collected this month
+  const started = !!body && body.collection.totals.collected > 0
+
   const updated = docs && docs.main && docs.main.updatedAt
     ? new Date(docs.main.updatedAt).toLocaleString(isEnglish ? 'en-GB' : 'bn-BD')
     : ''
@@ -67,10 +70,13 @@ export default function LiveView() {
   return (
     <div className="live-page">
       <header className="live-head">
-        <div>
-          <h1>{docs?.main?.messName ? `${docs.main.messName} · ` : ''}{t('cloud.liveTitle')}</h1>
-          <p>{t('cloud.liveSub')}</p>
-          {updated && <small>{t('cloud.updated', { time: updated })}</small>}
+        <div className="live-brand">
+          <img className="live-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
+          <div>
+            <h1>{docs?.main?.messName || 'Nargis Mess'}</h1>
+            <span className="live-badge"><span className="live-dot" />{t('cloud.liveBadge')}</span>
+            {updated && <small>{t('cloud.updated', { time: updated })}</small>}
+          </div>
         </div>
         <div className="live-head-actions">
           <button type="button" onClick={() => setLanguage(isEnglish ? 'bn' : 'en')}>
@@ -107,9 +113,9 @@ export default function LiveView() {
           <NoticeList notices={view.notices} />
 
           <div className="live-cards">
-            <div className="resident-stat-card"><span>{t('cloud.expected')}</span><h2>{money(body.collection.totals.expected)}</h2></div>
+            {started && <div className="resident-stat-card"><span>{t('cloud.expected')}</span><h2>{money(body.collection.totals.expected)}</h2></div>}
             <div className="resident-stat-card"><span>{t('cloud.collected')}</span><h2>{money(body.collection.totals.collected)}</h2></div>
-            <div className="resident-stat-card"><span>{t('cloud.due')}</span><h2>{money(body.collection.totals.dueAmount)}</h2></div>
+            {started && <div className="resident-stat-card"><span>{t('cloud.due')}</span><h2>{money(body.collection.totals.dueAmount)}</h2></div>}
             <div className="resident-stat-card"><span>{t('cloud.spent')}</span><h2>{money(body.cash.monthSpent)}</h2></div>
             <div className="resident-stat-card"><span>{t('cloud.cash')}</span><h2>{money(body.cash.inHand)}</h2></div>
           </div>
@@ -188,8 +194,8 @@ export default function LiveView() {
                     <th>{t('cloud.colStudents')}</th>
                     <th>{t('cloud.colPaid')}</th>
                     <th>{t('cloud.colDue')}</th>
-                    <th>{t('cloud.colCollected')}</th>
-                    <th>{t('cloud.colDueAmount')}</th>
+                    <th className="coll-hide-phone">{t('cloud.colCollected')}</th>
+                    <th className="coll-hide-phone">{t('cloud.colDueAmount')}</th>
                     <th>{t('cloud.colCollector')}</th>
                   </tr>
                 </thead>
@@ -203,8 +209,8 @@ export default function LiveView() {
                       <td>{row.students}</td>
                       <td>{row.paidCount}</td>
                       <td>{row.dueCount}</td>
-                      <td>{money(row.collected)}</td>
-                      <td>{money(row.dueAmount)}</td>
+                      <td className="coll-hide-phone">{money(row.collected)}</td>
+                      <td className="coll-hide-phone">{money(row.dueAmount)}</td>
                       <td>{row.collector?.name || '—'}</td>
                     </tr>
                   ))}
@@ -213,8 +219,8 @@ export default function LiveView() {
                     <td><strong>{body.collection.totals.students}</strong></td>
                     <td><strong>{body.collection.totals.paidCount}</strong></td>
                     <td><strong>{body.collection.totals.dueCount}</strong></td>
-                    <td><strong>{money(body.collection.totals.collected)}</strong></td>
-                    <td><strong>{money(body.collection.totals.dueAmount)}</strong></td>
+                    <td className="coll-hide-phone"><strong>{money(body.collection.totals.collected)}</strong></td>
+                    <td className="coll-hide-phone"><strong>{money(body.collection.totals.dueAmount)}</strong></td>
                     <td />
                   </tr>
                 </tbody>
