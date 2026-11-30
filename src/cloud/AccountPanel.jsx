@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from './hooks.js'
 import { useLanguage } from '../i18n/useLanguage.js'
-import { changeOwnPassword, fetchLoginLog, logout } from './cloud.js'
+import { changeOwnPassword, fetchChangeLog, fetchLoginLog, logout } from './cloud.js'
 
 // Settings card: who is logged in, change own password, log out, and (admin only) the login log.
 export default function AccountPanel() {
@@ -11,6 +11,7 @@ export default function AccountPanel() {
   const [next, setNext] = useState('')
   const [message, setMessage] = useState('')
   const [log, setLog] = useState(null)
+  const [changes, setChanges] = useState(null)
 
   useEffect(() => {
     if (user?.role !== 'admin') return undefined
@@ -18,6 +19,9 @@ export default function AccountPanel() {
     fetchLoginLog()
       .then((rows) => alive && setLog(rows))
       .catch(() => alive && setLog([]))
+    fetchChangeLog()
+      .then((rows) => alive && setChanges(rows))
+      .catch(() => alive && setChanges([]))
     return () => {
       alive = false
     }
@@ -87,6 +91,41 @@ export default function AccountPanel() {
                 ))}
                 {log && log.length === 0 && <tr><td colSpan="4">{t('cloud.none')}</td></tr>}
                 {!log && <tr><td colSpan="4">{t('cloud.loading')}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+
+          <h3 style={{ marginTop: 16 }}>{t('audit.title')}</h3>
+          <p className="dash-muted">{t('audit.hint')}</p>
+          <div className="table-wrap">
+            <table className="history-table">
+              <thead>
+                <tr>
+                  <th>{t('cloud.logTime')}</th>
+                  <th>{t('cloud.logUser')}</th>
+                  <th>{t('audit.what')}</th>
+                  <th>{t('audit.amount')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(changes || []).map((row) => (
+                  <tr key={row.id}>
+                    <td>{new Date(row.at).toLocaleString(isEnglish ? 'en-GB' : 'bn-BD')}</td>
+                    <td>{row.by}</td>
+                    <td>
+                      <strong>{t(`audit.act.${row.action}`)}</strong> · {t(`audit.area.${row.area}`)}
+                      {row.text ? ` · ${row.text}` : ''}
+                    </td>
+                    <td>
+                      {row.amount !== undefined ? `৳ ${Number(row.amount).toLocaleString('en-IN')}` : '—'}
+                      {row.action === 'edit' && row.oldAmount !== undefined && row.oldAmount !== row.amount
+                        ? ` (${t('audit.was')} ${Number(row.oldAmount).toLocaleString('en-IN')})`
+                        : ''}
+                    </td>
+                  </tr>
+                ))}
+                {changes && changes.length === 0 && <tr><td colSpan="4">{t('audit.none')}</td></tr>}
+                {!changes && <tr><td colSpan="4">{t('cloud.loading')}</td></tr>}
               </tbody>
             </table>
           </div>

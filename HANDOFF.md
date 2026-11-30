@@ -216,3 +216,8 @@ Owner explained how the mess really works (see decisions below); the app was reo
 
 ## Phase 24 — Help page (stage 4)
 - `pages/HelpPage.jsx` + `utils/helpContent.js` (bn/en text, plain data). Menu item "সহায়িকা".
+
+## Phase 25 — Live page redesign, "count in month" for market, change log
+- Live page: green header, coloured cards (2 per row), section icons.
+- Market entries: optional `forMonth` ('YYYY-MM'); `utils/accounting.js accDate()` is used by every month total/report.
+- Change log: `cloud/audit.js` (pure diff) + `logChange()` in `cloud.js`, written to Firestore `audit/*` (staff create, admin read, no update/delete — **firestore.rules must be republished in the Firebase console**). Admin sees the latest 100 in Settings → "পরিবর্তনের লগ".

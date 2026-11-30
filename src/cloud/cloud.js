@@ -22,6 +22,7 @@ import {
   limit,
   getDocs,
 } from 'firebase/firestore'
+import { describeChange } from './audit.js'
 import { firebaseConfig, USER_DOMAIN, ADMIN_USERNAME, STAFF_USERNAMES } from './firebaseConfig.js'
 
 // ───────────────────────── Firebase handles ─────────────────────────
@@ -170,6 +171,31 @@ export async function fetchLoginLog(count = 60) {
   return snap.docs.map((item) => ({ id: item.id, ...item.data() }))
 }
 
+// ───────────────────────── change log (who changed what) ─────────────────────────
+// Best effort and silent: a failed log line never blocks the work. Offline lines wait in
+// Firestore's own queue and go out when the phone is online again.
+function logChange(key, before, after) {
+  try {
+    if (!currentUser || !db) return
+    const lines = describeChange(key, before, String(after ?? ''))
+    lines.forEach((line) => {
+      addDoc(collection(db, 'audit'), {
+        ...line,
+        at: Date.now(),
+        by: currentUser.username,
+        device: describeDevice(navigator.userAgent || ''),
+      }).catch(() => {})
+    })
+  } catch {
+    // ignore
+  }
+}
+
+export async function fetchChangeLog(count = 100) {
+  const snap = await getDocs(query(collection(db, 'audit'), orderBy('at', 'desc'), limit(count)))
+  return snap.docs.map((item) => ({ id: item.id, ...item.data() }))
+}
+
 // ───────────────────────── local storage watching ─────────────────────────
 function isSyncKey(key) {
   return typeof key === 'string' && key.startsWith(APP_PREFIX) && !key.includes('language')
@@ -231,12 +257,22 @@ export function installStorageWatch() {
   if (installed) return
   installed = true
   Storage.prototype.setItem = function patchedSet(key, value) {
+    const watch = this === localStorage && !applyingRemote && isSyncKey(key)
+    const before = watch ? localStorage.getItem(key) : null
     nativeSet.call(this, key, value)
-    if (this === localStorage && !applyingRemote && isSyncKey(key)) onLocalChange(key)
+    if (watch) {
+      onLocalChange(key)
+      logChange(key, before, value)
+    }
   }
   Storage.prototype.removeItem = function patchedRemove(key) {
+    const watch = this === localStorage && !applyingRemote && isSyncKey(key)
+    const before = watch ? localStorage.getItem(key) : null
     nativeRemove.call(this, key)
-    if (this === localStorage && !applyingRemote && isSyncKey(key)) onLocalChange(key)
+    if (watch) {
+      onLocalChange(key)
+      logChange(key, before, null)
+    }
   }
 }
 
@@ -465,7 +501,10 @@ export function startSync(user, { askConflict } = {}) {
               changed = true
             }
           })
-          if (changed) setSync({ remoteChanged: true })
+          if (changed) {
+            setSync({ remoteChanged: true })
+            schedulePublicPublish() // another phone changed something: keep the live page in step
+          }
         }
         refreshStatus()
         if (dirty.size === 0) setSync({ lastSyncedAt: Date.now() })

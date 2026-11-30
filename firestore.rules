@@ -26,6 +26,13 @@ service cloud.firestore {
       allow read, write: if staff();
     }
 
+    // Change log ("who changed what"): staff add lines, only the admin reads, nobody edits or deletes.
+    match /audit/{id} {
+      allow create: if staff() && request.resource.data.by is string;
+      allow read: if admin();
+      allow update, delete: if false;
+    }
+
     // Login log: staff add their own line, only the admin can read, nobody edits or deletes.
     match /logins/{id} {
       allow create: if staff() && request.resource.data.username is string;
