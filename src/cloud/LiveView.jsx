@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLanguage } from '../i18n/useLanguage.js'
 import { subscribePublic } from './cloud.js'
 import LoginForm from './LoginForm.jsx'
+import DeveloperInfo from '../components/DeveloperInfo.jsx'
 import { computeCollection, computeManagerCash } from '../utils/collection.js'
 import { getMonthResponsibility, currentMonthKey } from '../utils/responsibility.js'
 
@@ -110,6 +111,57 @@ export default function LiveView() {
           </div>
 
           <div className="resident-panel">
+            <h3>{t('cloud.expenses')}</h3>
+            <div className="table-wrap">
+              <table className="history-table">
+                <thead>
+                  <tr>
+                    <th>{t('cloud.colDate')}</th>
+                    <th>{t('cloud.colWhat')}</th>
+                    <th>{t('cloud.colAmount')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {body.monthExpenses.map((e, index) => (
+                    <tr key={e.id || index}>
+                      <td>{e.date}</td>
+                      <td>{e.title || e.category}</td>
+                      <td>{money(e.amount)}</td>
+                    </tr>
+                  ))}
+                  {body.monthExpenses.length === 0 && <tr><td colSpan="3">{t('cloud.none')}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="resident-panel">
+            <h3>{t('cloud.market')}</h3>
+            <div className="table-wrap">
+              <table className="history-table">
+                <thead>
+                  <tr>
+                    <th>{t('cloud.colDate')}</th>
+                    <th>{t('cloud.colWhat')}</th>
+                    <th>{t('cloud.colBuyer')}</th>
+                    <th>{t('cloud.colAmount')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {body.monthMarkets.map((m, index) => (
+                    <tr key={m.id || index}>
+                      <td>{m.date}</td>
+                      <td>{m.title || (m.items || []).map((i) => i.name).join(', ')}</td>
+                      <td>{m.buyer || '—'}</td>
+                      <td>{money(m.amount)}</td>
+                    </tr>
+                  ))}
+                  {body.monthMarkets.length === 0 && <tr><td colSpan="4">{t('cloud.none')}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="resident-panel">
             <h3>{t('resp.title')}</h3>
             <p><strong>{t('resp.managers')}:</strong> {body.team.managers.map((p) => p.name).join('، ') || '—'}</p>
             <p><strong>{t('resp.assistants')}:</strong> {body.team.assistants.map((p) => p.name).join('، ') || '—'}</p>
@@ -183,57 +235,7 @@ export default function LiveView() {
             </div>
           </div>
 
-          <div className="resident-panel">
-            <h3>{t('cloud.market')}</h3>
-            <div className="table-wrap">
-              <table className="history-table">
-                <thead>
-                  <tr>
-                    <th>{t('cloud.colDate')}</th>
-                    <th>{t('cloud.colWhat')}</th>
-                    <th>{t('cloud.colBuyer')}</th>
-                    <th>{t('cloud.colAmount')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {body.monthMarkets.map((m, index) => (
-                    <tr key={m.id || index}>
-                      <td>{m.date}</td>
-                      <td>{m.title || (m.items || []).map((i) => i.name).join(', ')}</td>
-                      <td>{m.buyer || '—'}</td>
-                      <td>{money(m.amount)}</td>
-                    </tr>
-                  ))}
-                  {body.monthMarkets.length === 0 && <tr><td colSpan="4">{t('cloud.none')}</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="resident-panel">
-            <h3>{t('cloud.expenses')}</h3>
-            <div className="table-wrap">
-              <table className="history-table">
-                <thead>
-                  <tr>
-                    <th>{t('cloud.colDate')}</th>
-                    <th>{t('cloud.colWhat')}</th>
-                    <th>{t('cloud.colAmount')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {body.monthExpenses.map((e, index) => (
-                    <tr key={e.id || index}>
-                      <td>{e.date}</td>
-                      <td>{e.title || e.category}</td>
-                      <td>{money(e.amount)}</td>
-                    </tr>
-                  ))}
-                  {body.monthExpenses.length === 0 && <tr><td colSpan="3">{t('cloud.none')}</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DeveloperInfo />
         </>
       )}
     </div>

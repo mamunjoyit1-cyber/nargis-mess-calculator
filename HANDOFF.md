@@ -199,3 +199,6 @@ Owner explained how the mess really works (see decisions below); the app was reo
 
 ## Phase 19: user icon menu
 - The round icon in the top bar (next to the sync chip and language button) is now a button (`cloud/UserMenu.jsx`): shows the first letter of the username; tap = name, role and a **Log out** button (asks first). Closes on outside tap / Esc.
+
+## Phase 20: live page order + developer card
+- Live page order: summary cards, other expenses, market, this month's duties, collection by batch, payments, developer card (`DeveloperInfo`, same card as in Settings; data from `src/config/developer.js`).
