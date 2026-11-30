@@ -160,7 +160,10 @@ function MonthlyStatement() {
                   <tr key={r.batch.id}><td>{r.batch.name}</td><td>{r.students}</td><td>{money(r.expected)}</td><td>{money(r.collected)}</td><td>{money(r.dueAmount)}</td></tr>
                 ))}
                 {collection.rows.length === 0 && <tr><td colSpan="5">{t('collrep.noBatches')}</td></tr>}
-                {collection.rows.length > 0 && (
+                {collection.others.filter((o) => Number(o.amount) > 0).map((o) => (
+                  <tr key={o.id}><td>{o.name}</td><td>—</td><td>—</td><td>{money(o.amount)}</td><td>—</td></tr>
+                ))}
+                {(collection.rows.length > 0 || collection.totals.others > 0) && (
                   <tr className="collrep-total"><td>{t('coll.total')}</td><td>{collection.totals.students}</td><td>{money(collection.totals.expected)}</td><td>{money(collection.totals.collected)}</td><td>{money(collection.totals.dueAmount)}</td></tr>
                 )}
               </tbody>

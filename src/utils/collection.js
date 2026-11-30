@@ -11,6 +11,9 @@ import { getMonthResponsibility, withCopiedMonth } from './responsibility.js'
 //       handovers: [{id, date, amount, to: {id, name}}] // collector -> manager
 //     } },
 //   }
+// Besides the batches, a month has "other" payers (students outside the batches, staff, teachers, ...):
+//   data.collections[month].others = [{ id, name, amount }]   // only the money they paid, no expected amount
+// Until the first change a month shows the three default rows below.
 // Every payment is also written to the deposits list (nargis-mess-deposits-v1)
 // by syncPaymentToDeposits, so the dashboard and reports keep reading one place.
 // (Older data may hold `students: [...]` directly on the month: it is ignored now.)
@@ -33,6 +36,18 @@ export const readExpenses = () => readList(EXPENSE_KEY)
 export const readMarkets = () => readList(MARKET_KEY)
 
 const num = (value) => Number(value) || 0
+
+export const DEFAULT_OTHERS = [
+  { id: 'o-student', name: 'ছাত্র', amount: 0 },
+  { id: 'o-staff', name: 'স্টাফ', amount: 0 },
+  { id: 'o-teacher', name: 'শিক্ষক', amount: 0 },
+]
+
+export function getOthers(data, month) {
+  const own = (data.collections || {})[month]?.others
+  return Array.isArray(own) ? own : DEFAULT_OTHERS
+}
+const othersTotal = (data, month) => getOthers(data, month).reduce((sum, o) => sum + num(o.amount), 0)
 
 // A month without its own amount starts from the latest earlier month that has one.
 export function getPerHead(data, month) {
@@ -124,14 +139,19 @@ export function computeCollection(data, month) {
   })
 
   const sum = (key) => rows.reduce((total, row) => total + row[key], 0)
+  const others = getOthers(data, month)
+  const othersMoney = others.reduce((total, o) => total + num(o.amount), 0)
   return {
     perHead,
     rows,
+    others,
     totals: {
+      others: othersMoney,
       students: sum('students'),
       expected: sum('expected'),
       paidCount: sum('paidCount'),
-      collected: sum('collected'),
+      collected: sum('collected') + othersMoney, // every taka received: batches + others
+      batchCollected: sum('collected'),
       dueCount: sum('dueCount'),
       dueAmount: sum('dueAmount'),
       prevDue: sum('prevDue'),
@@ -241,7 +261,19 @@ export function computeManagerCash(data, month, expenses, markets) {
     byPerson.set(key, row)
   })
 
-  const monthReceived = [...byPerson.values()].reduce((total, row) => total + row.amount, 0)
+  // A month with handovers recorded counts those (old way); otherwise the money collected is
+  // taken as being with the managers (simple collection page, no handover step).
+  const collectedOf = (key) =>
+    Object.values(all[key]?.batches || {}).reduce(
+      (sum, b) => sum + (Array.isArray(b.payments) ? b.payments.reduce((x, p) => x + num(p.amount), 0) : 0),
+      0
+    ) + othersTotal(data, key)
+  const receivedOf = (key) => {
+    const handed = handoversOf(key).reduce((sum, h) => sum + amount(h), 0)
+    return handoversOf(key).length > 0 ? handed : collectedOf(key)
+  }
+  const handedThisMonth = [...byPerson.values()].reduce((total, row) => total + row.amount, 0)
+  const monthReceived = handoversOf(month).length > 0 ? handedThisMonth : collectedOf(month)
   const spendIn = (inMonth) =>
     [...expenses, ...markets]
       .filter((item) => inMonth(String(accDate(item) || '').slice(0, 7)))
@@ -250,7 +282,7 @@ export function computeManagerCash(data, month, expenses, markets) {
 
   const receivedToDate = Object.keys(all)
     .filter((key) => key <= month)
-    .reduce((total, key) => total + handoversOf(key).reduce((sum, h) => sum + amount(h), 0), 0)
+    .reduce((total, key) => total + receivedOf(key), 0)
   const spentToDate = spendIn((key) => key !== '' && key <= month)
 
   return {
@@ -367,4 +399,57 @@ export function batchStatus(row, deadline, today) {
 export function paidPercent(row) {
   if (!row.expected || row.expected <= 0) return 0
   return Math.max(0, Math.min(100, Math.round((row.collected / row.expected) * 100)))
+}
+
+// ───────── simple collection page: set a batch's total directly, and the "other" rows ─────────
+const dateInMonth = (month) => (todayKey().slice(0, 7) === month ? todayKey() : `${month}-01`)
+
+// Sets how much a batch paid in total. The payment list becomes one line (the number of
+// people who paid is kept), and the deposits list follows.
+export function withBatchTotal(data, month, row, amount, makeId) {
+  const old = Array.isArray(row.payments) ? row.payments : []
+  old.forEach((p) => removePaymentFromDeposits(p.id))
+  const value = Number(amount)
+  if (!(value > 0)) return withBatch(data, month, row.batch.id, (b) => ({ ...b, payments: [] }))
+  const payment = { id: makeId(), date: dateInMonth(month), count: row.paidCount || 0, amount: value }
+  syncPaymentToDeposits(row.batch, payment)
+  return withBatch(data, month, row.batch.id, (b) => ({ ...b, payments: [payment] }))
+}
+
+const otherDepositId = (month, id) => `other-${month}-${id}`
+
+function syncOther(month, other) {
+  const depositId = otherDepositId(month, other.id)
+  removePaymentFromDeposits(depositId)
+  if (num(other.amount) > 0) {
+    syncPaymentToDeposits({ name: other.name }, { id: depositId, date: dateInMonth(month), count: 0, amount: other.amount })
+  }
+}
+
+function withOthers(data, month, change) {
+  return withMonth(data, month, (entry) => ({ ...entry, others: change(Array.isArray(entry.others) ? entry.others : DEFAULT_OTHERS) }))
+}
+
+export function withOtherAmount(data, month, id, amount) {
+  const value = Math.max(Number(amount) || 0, 0)
+  const next = withOthers(data, month, (list) => list.map((o) => (o.id === id ? { ...o, amount: value } : o)))
+  const changed = getOthers(next, month).find((o) => o.id === id)
+  if (changed) syncOther(month, changed)
+  return next
+}
+
+export function withOtherRenamed(data, month, id, name) {
+  const next = withOthers(data, month, (list) => list.map((o) => (o.id === id ? { ...o, name } : o)))
+  const changed = getOthers(next, month).find((o) => o.id === id)
+  if (changed) syncOther(month, changed)
+  return next
+}
+
+export function withOtherAdded(data, month, name, id) {
+  return withOthers(data, month, (list) => [...list, { id, name, amount: 0 }])
+}
+
+export function withOtherRemoved(data, month, id) {
+  removePaymentFromDeposits(otherDepositId(month, id))
+  return withOthers(data, month, (list) => list.filter((o) => o.id !== id))
 }

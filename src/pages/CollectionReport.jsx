@@ -69,6 +69,9 @@ function CollectionReport() {
         row.batch.name, row.students, result.perHead, row.expected, row.paidCount, row.collected,
         row.dueCount, row.dueAmount, row.prevDue, row.collector?.name || '', row.handed, row.withCollector,
       ])
+      result.others.filter((o) => Number(o.amount) > 0).forEach((o) => {
+        rows.push([o.name, '', '', '', '', o.amount, '', '', '', '', '', ''])
+      })
       rows.push([
         t('coll.total'), totals.students, '', totals.expected, totals.paidCount, totals.collected,
         totals.dueCount, totals.dueAmount, totals.prevDue, '', totals.handed, totals.withCollector,
@@ -301,7 +304,12 @@ function CollectionReport() {
                     <td colSpan="9">{t('collrep.noBatches')}</td>
                   </tr>
                 )}
-                {result.rows.length > 0 && (
+                {result.others.filter((o) => Number(o.amount) > 0).map((o) => (
+                  <tr key={o.id}>
+                    <td>{o.name}</td><td>-</td><td>-</td><td>-</td><td>-</td><td>{money(o.amount)}</td><td>-</td><td>-</td><td>-</td>
+                  </tr>
+                ))}
+                {(result.rows.length > 0 || totals.others > 0) && (
                   <tr className="collrep-total">
                     <td>{t('coll.total')}</td>
                     <td>{totals.students}</td>

@@ -240,6 +240,16 @@ export default function LiveView() {
                 </tbody>
               </table>
             </div>
+            {body.collection.others.some((o) => Number(o.amount) > 0) && (
+              <table className="history-table live-others">
+                <thead><tr><th>{t('cloud.others')}</th><th>{t('cloud.colCollected')}</th></tr></thead>
+                <tbody>
+                  {body.collection.others.filter((o) => Number(o.amount) > 0).map((o) => (
+                    <tr key={o.id}><td>{o.name}</td><td>{money(o.amount)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
 
           <div className="resident-panel live-section">

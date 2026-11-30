@@ -18,7 +18,7 @@ const HelpPage = lazy(() => import('./pages/HelpPage.jsx'))
 const MonthlyStatement = lazy(() => import('./pages/MonthlyStatement.jsx'))
 import MarketManagement from './pages/MarketManagement.jsx'
 import ResponsibilityManagement from './pages/ResponsibilityManagement.jsx'
-import CollectionManagement from './pages/CollectionManagement.jsx'
+import CollectionEasy from './pages/CollectionEasy.jsx'
 import SettingsManagement from './pages/SettingsManagement.jsx'
 import { useLanguage } from './i18n/useLanguage.js'
 import { displayMessName } from './utils/messName.js'
@@ -709,6 +709,18 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
               <div className="dash-muted">{t('coll.noBatches')}</div>
             )}
 
+            {collection.others.filter(o => Number(o.amount) > 0).map(o => (
+              <div className="summary-row" key={o.id}>
+                <div className="summary-info">
+                  <div className="summary-icon" style={{ background: '#e8f8f0' }}>
+                    <NavIcon name="batch" size={18} />
+                  </div>
+                  <div><div className="summary-name">{o.name}</div></div>
+                </div>
+                <div className="summary-amount">{money(o.amount)}</div>
+              </div>
+            ))}
+
             {collection.rows.map(row => (
               <div className="summary-row" key={row.batch.id}>
                 <div className="summary-info">
@@ -952,7 +964,7 @@ function App() {
           ) : activePage === 'দায়িত্ব বণ্টন' ? (
             <ResponsibilityManagement />
           ) : activePage === 'কালেকশন' ? (
-            <CollectionManagement />
+            <CollectionEasy />
           ) : activePage === 'জমা ব্যবস্থাপনা' ? (
             <DepositManagement />
           ) : activePage === 'খরচ ব্যবস্থাপনা' ? (

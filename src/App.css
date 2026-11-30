@@ -1335,3 +1335,11 @@ tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
 
 .mk-rate { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #e7f5ec; border: 1px dashed #198754; color: #0f5132; }
 .mk-rate input { width: 110px; text-align: right; font-weight: 700; font-size: 1.05rem; border: 1px solid #198754; border-radius: 8px; padding: 6px 8px; background: #fff; }
+
+.ecoll-input { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; border: 1px solid #cfe3d6; border-radius: 10px; background: #fff; min-width: 70px; }
+.ecoll-money { font-weight: 700; text-align: right; }
+.ecoll-name { min-width: 110px; }
+.ecoll-table td { vertical-align: top; }
+.ecoll-add { display: flex; gap: 8px; margin-top: 10px; }
+.ecoll-add .ecoll-input { flex: 1; }
+.live-others { margin-top: 10px; }

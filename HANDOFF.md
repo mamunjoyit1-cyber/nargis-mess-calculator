@@ -221,3 +221,9 @@ Owner explained how the mess really works (see decisions below); the app was reo
 - Live page: green header, coloured cards (2 per row), section icons.
 - Market entries: optional `forMonth` ('YYYY-MM'); `utils/accounting.js accDate()` is used by every month total/report.
 - Change log: `cloud/audit.js` (pure diff) + `logChange()` in `cloud.js`, written to Firestore `audit/*` (staff create, admin read, no update/delete — **firestore.rules must be republished in the Firebase console**). Admin sees the latest 100 in Settings → "পরিবর্তনের লগ".
+
+## Phase 26 — Simple collection page
+- `pages/CollectionEasy.jsx` is now the "কালেকশন" page: per batch a students box and a total-paid box (typing a new total replaces the batch's payment list with one line, count of payers kept, deposits list follows via `withBatchTotal`). The old page is still there behind "বিস্তারিত ভিউ" (`CollectionManagement.jsx`).
+- Extra rows: `data.collections[month].others = [{id,name,amount}]` (default ছাত্র/স্টাফ/শিক্ষক, add/rename/remove). Only money, no expected amount. They are inside `totals.collected` (and `totals.others`, `totals.batchCollected`), shown on dashboard, live page, statement, collection report (+Excel), and written to the deposits list.
+- `computeManagerCash`: a month with handovers recorded counts them (old way); a month without counts the collected money as being with the managers.
+- Market entry: optional hand-typed `rate` per line (display only, total unchanged); `unitRate/shownRate/cleanRate` in `utils/priceMemory.js`.
