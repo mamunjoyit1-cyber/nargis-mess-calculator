@@ -73,3 +73,58 @@ export function withCopiedMonth(data, fromMonth, toMonth) {
     },
   }
 }
+
+// Adds many people to one month in one go (used by "paste the list").
+// rows: [{ name, room, role }] with role 'manager' | 'assistant'. Existing people (same name and batch)
+// are reused instead of duplicated; people already in this month's list are skipped.
+// Returns { data, added, skipped }.
+export function withBulkPeople(data, month, rows, makeId) {
+  let next = data
+  let residents = Array.isArray(data.residents) ? [...data.residents] : []
+  let added = 0
+  let skipped = 0
+  for (const row of rows) {
+    const name = row.name.trim()
+    const existing = residents.find(
+      (item) => item.name.trim().toLowerCase() === name.toLowerCase() && item.room === row.room
+    )
+    const current = getMonthResponsibility(next, month)
+    if (existing && current.all.some((person) => person.id === existing.id)) {
+      skipped += 1
+      continue
+    }
+    const resident = existing || {
+      id: makeId(),
+      name,
+      batch: row.role === 'manager' ? 'Senior Group' : 'Junior Group',
+      room: row.room,
+      status: 'Active',
+    }
+    if (!existing) residents = [...residents, resident]
+    next = withMonthRole({ ...next, residents }, month, resident, row.role)
+    added += 1
+  }
+  return { data: next, added, skipped }
+}
+
+// Reads pasted text, one person per line: name, batch, role (role optional).
+// Separators: comma, tab, "|" or "،". Role words: manager / senior / ম্যানেজার / সিনিয়র.
+export function parsePeopleLines(text, batchNames) {
+  const known = new Set(batchNames)
+  return String(text || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, index) => {
+      const parts = line.split(/[,\t|،]/).map((part) => part.trim())
+      const name = parts[0] || ''
+      const room = parts[1] || ''
+      const roleText = (parts[2] || '').toLowerCase()
+      const role = /manager|senior|ম্যানেজার|সিনিয়র/.test(roleText) ? 'manager' : 'assistant'
+      let error = ''
+      if (!name) error = 'name'
+      else if (!room) error = 'batch'
+      else if (!known.has(room)) error = 'unknownBatch'
+      return { index, line, name, room, role, error }
+    })
+}

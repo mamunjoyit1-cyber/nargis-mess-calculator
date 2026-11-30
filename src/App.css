@@ -1235,3 +1235,13 @@ textarea.field-error { border-color: #d92d20 !important; background: #fff6f5 !im
 .resp-table .resp-actions button { padding: 5px 4px; font-size: 0.78rem; width: 100%; }
 .resp-editing td { background: #fffbeb; }
 .resp-blank-row .resp-name-input { background: #fafafa; }
+.resp-paste { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; margin: 6px 0; }
+.resp-bad-row td { background: #fef2f2; }
+
+/* User icon menu in the top bar */
+.user-menu { position: relative; }
+.user-menu-button { border: none; cursor: pointer; }
+.user-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); min-width: 170px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; z-index: 50; display: grid; gap: 8px; }
+.user-menu-who { display: grid; gap: 2px; padding: 2px 4px 6px; border-bottom: 1px solid #e5e7eb; }
+.user-menu-who small { color: #6b7280; }
+.user-menu-logout { width: 100%; padding: 9px; border-radius: 8px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; font-weight: 600; cursor: pointer; }

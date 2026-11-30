@@ -3,6 +3,7 @@ import { useDialog } from '../hooks/useDialog.js'
 import { displayMessName } from '../utils/messName.js'
 import DeveloperInfo from '../components/DeveloperInfo.jsx'
 import AccountPanel from '../cloud/AccountPanel.jsx'
+import ResetMoney from '../components/ResetMoney.jsx'
 import { useAuth } from '../cloud/hooks.js'
 import {
   createBackup,
@@ -276,6 +277,7 @@ export default function SettingsManagement({ isEnglish, setLanguage, setMessName
       </div>
 
       <AccountPanel />
+      {canRestore && <ResetMoney />}
 
       <section style={sectionStyle}>
         <h3>{isEnglish ? 'Mess information' : 'মেসের তথ্য'}</h3>

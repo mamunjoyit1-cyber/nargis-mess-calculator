@@ -11,6 +11,8 @@ import {
   withMonthRole,
   withCopiedMonth,
   withMonthName,
+  withBulkPeople,
+  parsePeopleLines,
 } from '../utils/responsibility.js'
 import { countPersonRecords, withPersonNameInCollections } from '../utils/collection.js'
 
@@ -38,6 +40,8 @@ function ResponsibilityManagement() {
   const [extraRows, setExtraRows] = useState(0)
   // The one existing row being edited: { id, name, batch, role }. Nothing is saved until Save.
   const [editing, setEditing] = useState(null)
+  const [pasteText, setPasteText] = useState('')
+  const [pasteRows, setPasteRows] = useState(null)
 
   const batches = (data.batches || []).filter((batch) => !batch.ended)
   const residents = useMemo(() => data.residents || [], [data.residents])
@@ -131,6 +135,20 @@ function ResponsibilityManagement() {
     updateMessData(withMonthRole(data, month, person.resident, ''))
     reset()
     setEditing(null)
+  }
+
+  // "Paste the list": check first (preview with red lines), then add everybody in one go.
+  function checkPaste() {
+    setPasteRows(parsePeopleLines(pasteText, batches.map((batch) => batch.name)))
+  }
+
+  async function addPasted() {
+    if (!pasteRows || pasteRows.length === 0 || pasteRows.some((row) => row.error)) return
+    const result = withBulkPeople(data, month, pasteRows, newPersonId)
+    updateMessData(result.data)
+    setPasteText('')
+    setPasteRows(null)
+    await showAlert(t('resp.pasteDone', { added: result.added, skipped: result.skipped, month }))
   }
 
   const blankCount = Math.max(0, DEFAULT_ROWS - team.length) + extraRows
@@ -420,6 +438,62 @@ function ResponsibilityManagement() {
             {t('resp.addRow')}
           </button>
         </div>
+      </div>
+
+      <div className="resident-panel">
+        <details>
+          <summary>
+            <strong>{t('resp.pasteTitle')}</strong>
+          </summary>
+          <p className="dash-muted">{t('resp.pasteHint', { month })}</p>
+          <textarea
+            className="resp-paste"
+            rows={8}
+            value={pasteText}
+            placeholder={t('resp.pastePlaceholder')}
+            onChange={(event) => {
+              setPasteText(event.target.value)
+              setPasteRows(null)
+            }}
+          />
+          <div className="resident-actions">
+            <button type="button" onClick={checkPaste} disabled={!pasteText.trim()}>
+              {t('resp.pasteCheck')}
+            </button>
+            {pasteRows && pasteRows.length > 0 && !pasteRows.some((row) => row.error) && (
+              <button type="button" className="primary-button" onClick={addPasted}>
+                {t('resp.pasteAdd', { count: pasteRows.length, month })}
+              </button>
+            )}
+          </div>
+          {pasteRows && (
+            <div className="table-wrap">
+              <table className="history-table resp-table">
+                <thead>
+                  <tr>
+                    <th>{t('resp.colNo')}</th>
+                    <th>{t('resp.colName')}</th>
+                    <th>{t('resp.colBatch')}</th>
+                    <th>{t('resp.colRole')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pasteRows.map((row, index) => (
+                    <tr key={row.index} className={row.error ? 'resp-bad-row' : ''}>
+                      <td>{index + 1}</td>
+                      <td>{row.name || '—'}</td>
+                      <td>
+                        {row.room || '—'}
+                        {row.error && <div className="field-error">{t(`resp.pasteErr.${row.error}`)}</div>}
+                      </td>
+                      <td>{row.role === 'manager' ? t('resp.manager') : t('resp.assistant')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </details>
       </div>
 
       {pool.length > 0 && (

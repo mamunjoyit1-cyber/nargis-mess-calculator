@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import './App.css'
 
 import CloudChip from './cloud/CloudChip.jsx'
+import UserMenu from './cloud/UserMenu.jsx'
 import { useAuth } from './cloud/hooks.js'
 import { useMessData } from './store/messData.js'
 import ResidentManagement from './pages/ResidentManagement.jsx'
@@ -918,7 +919,7 @@ function App() {
             >
               {isEnglish ? 'বাংলা' : 'English'}
             </button>
-            <div className="profile-avatar">A</div>
+            <UserMenu />
           </div>
         </header>
 

@@ -190,3 +190,12 @@ Owner explained how the mess really works (see decisions below); the app was reo
 
 ## Phase 16: error screen
 - `src/components/ErrorBoundary.jsx` wraps CloudGate/App in `main.jsx`: a render error shows a message with the short reason, "Try again" and "Refresh" instead of a blank white page. A missing old page file after an update triggers one automatic reload (`nargis-chunk-reload` in sessionStorage). Saved data is never touched.
+
+## Phase 17: paste a list into a month
+- Duties page: "Paste a list and add everybody at once" (admin and managers). One person per line: `name, batch, role` (role optional; manager/senior/ম্যানেজার/সিনিয়র = manager, else assistant). Preview first (unknown batch = red, add button hidden), then adds all to the selected month in ONE data update (`withBulkPeople`, `parsePeopleLines` in `utils/responsibility.js`). Existing people (same name + batch) are reused, people already in that month are skipped. No names are stored in the code (the repo is public).
+
+## Phase 18: fresh start (money entries only)
+- Settings (admin only): "Fresh start". Deletes ONLY money entries: every batch's `payments` and `handovers` in `data.collections`, and the lists `deposits`, `expenses`, `market` (`utils/resetMoney.js`). Kept: batches, residents/names, duty lists, student counts, per-head rates, collectors, settings. Needs a backup taken from this phone in the last 30 minutes (backup with receipts if receipt photos are also to be deleted) and a typed confirmation word. Writes go through localStorage, so the cloud and other phones follow.
+
+## Phase 19: user icon menu
+- The round icon in the top bar (next to the sync chip and language button) is now a button (`cloud/UserMenu.jsx`): shows the first letter of the username; tap = name, role and a **Log out** button (asks first). Closes on outside tap / Esc.
