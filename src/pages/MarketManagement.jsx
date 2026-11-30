@@ -11,7 +11,7 @@ import { useFormErrors } from '../hooks/useFormErrors.js'
 import { FieldError, Req } from '../components/FormBits.jsx'
 import { useMessData } from '../store/messData.js'
 import { getMonthResponsibility } from '../utils/responsibility.js'
-import { comparePrice } from '../utils/priceMemory.js'
+import { comparePrice, unitRate, shownRate, cleanRate } from '../utils/priceMemory.js'
 
 const MARKET_KEY = 'nargis-mess-market-v1'
 const ITEM_KEY = 'nargis-mess-item-catalog-v1'
@@ -198,7 +198,7 @@ export default function MarketManagement() {
     setItemSearch('')
   }
   function saveDraftLine() {
-    const line = { ...draftLine, name: draftLine.name.trim(), quantity: Number(draftLine.quantity), price: Number(draftLine.price), lineTotal: Number(draftLine.price) }
+    const line = { ...draftLine, name: draftLine.name.trim(), quantity: Number(draftLine.quantity), price: Number(draftLine.price), lineTotal: Number(draftLine.price), rate: cleanRate(draftLine.rate) }
     if (
       fail({
         lineName: !line.name && t('form.required'),
@@ -218,7 +218,7 @@ export default function MarketManagement() {
     setItemSearch('')
   }
   function editSavedLine(line) {
-    setDraftLine({ ...line, quantity: String(line.quantity ?? ''), price: String(line.price ?? '') })
+    setDraftLine({ ...line, quantity: String(line.quantity ?? ''), price: String(line.price ?? ''), rate: String(line.rate ?? '') })
     setEditingLineId(line.id)
     setItemSearch(line.name || '')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -278,7 +278,7 @@ export default function MarketManagement() {
     setPaymentRows(Array.isArray(market.payments) ? market.payments.map(r => ({ ...r })) : [])
     setEntryStatus(market.status || 'complete'); setDate(market.date || todayLocal()); setForMonth(market.forMonth || ''); setNote(market.note || '')
     if (market.items?.length) {
-      setLines(market.items.map(i => ({ id: i.id || makeId(), itemId: i.itemId || '', name: i.name || '', category: i.category || 'অন্যান্য', quantity: i.quantity ?? '', unit: i.unit || 'কেজি', price: i.price ?? '', note: i.note || '' })))
+      setLines(market.items.map(i => ({ id: i.id || makeId(), itemId: i.itemId || '', name: i.name || '', category: i.category || 'অন্যান্য', quantity: i.quantity ?? '', unit: i.unit || 'কেজি', price: i.price ?? '', rate: i.rate ?? '', note: i.note || '' })))
     } else {
       setLines([{ ...newLine({ name: market.title || 'পুরোনো বাজারের হিসাব', category: 'অন্যান্য', unit: 'মোট' }), quantity: 1, price: Number(market.amount || 0), note: market.note || '' }])
     }
@@ -306,7 +306,7 @@ export default function MarketManagement() {
     setSaving(true)
     try {
       const marketId = editingId || makeId()
-      const validLines = lines.map(l => ({ ...l, name: l.name.trim(), quantity: Number(l.quantity), price: Number(l.price), lineTotal: Number(l.price) }))
+      const validLines = lines.map(l => ({ ...l, name: l.name.trim(), quantity: Number(l.quantity), price: Number(l.price), lineTotal: Number(l.price), rate: cleanRate(l.rate) }))
       const market = {
         id: marketId,
         title: title.trim() || validLines.map(i => i.name).slice(0,3).join(', '),
@@ -384,7 +384,7 @@ export default function MarketManagement() {
               <div>{t('market.previewBuyers')}: {buyerNames.map(buyerLabel).join(', ')}</div>
               <ol style={{ margin: '8px 0', paddingLeft: 20 }}>
                 {lines.map(line => (
-                  <li key={line.id}>{tv('marketItem', line.name)} ({line.quantity} {tv('unit', line.unit)}) — {money(line.price)}</li>
+                  <li key={line.id}>{tv('marketItem', line.name)} ({line.quantity} {tv('unit', line.unit)}) — {money(line.price)}{shownRate(line) !== null ? ` · ${money(shownRate(line))}/${tv('unit', line.unit)}` : ''}</li>
                 ))}
               </ol>
               <div><strong>{t('market.previewTotal')}: {money(total)}</strong></div>
@@ -511,6 +511,13 @@ export default function MarketManagement() {
               <div className="mk-step-title"><span className="mk-num">{stepNumber(3)}</span>{t('market.step3')}</div>
               <input {...mark('linePrice', 'mk-input')} type="number" min="0" step="any" value={draftLine.price} onChange={e => { updateDraft('price', e.target.value); clear('linePrice'); clear('lines') }} placeholder={t('market.lineTotalPlaceholder')} />
               <FieldError message={errors.linePrice} />
+              <div className="mk-rate">
+                <label htmlFor="mk-rate-input">{t('market.ratePer', { unit: tv('unit', draftLine.unit) })}</label>
+                <input id="mk-rate-input" type="number" min="0" step="any" inputMode="decimal" value={draftLine.rate ?? ''}
+                  onChange={e => updateDraft('rate', e.target.value)}
+                  placeholder={unitRate(draftLine.quantity, draftLine.price) === null ? '—' : String(unitRate(draftLine.quantity, draftLine.price))} />
+              </div>
+              <small className="dash-muted">{t('market.rateHint')}</small>
               {priceHint && (
                 <div className={`price-hint${priceHint.jump ? ' price-hint-warn' : ''}`} role="status">
                   {t(priceHint.jump ? 'market.priceJump' : 'market.priceLast', {
@@ -550,7 +557,7 @@ export default function MarketManagement() {
                 <div key={line.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', border: '1px solid #dbe3ec', borderRadius: 12, padding: 12, background: '#fff' }}>
                   <div style={{ flex: '1 1 180px' }}>
                     <strong>{index + 1}. {tv('marketItem', line.name)}</strong>
-                    <div style={{ color: '#64748b', fontSize: 13 }}>{line.quantity} {tv('unit', line.unit)}{line.note ? ` · ${line.note}` : ''}</div>
+                    <div style={{ color: '#64748b', fontSize: 13 }}>{line.quantity} {tv('unit', line.unit)}{shownRate(line) !== null ? ` · ${money(shownRate(line))}/${tv('unit', line.unit)}` : ''}{line.note ? ` · ${line.note}` : ''}</div>
                   </div>
                   <strong style={{ color: '#11796f' }}>{money(line.price)}</strong>
                   <div style={{ display: 'flex', gap: 6 }}>

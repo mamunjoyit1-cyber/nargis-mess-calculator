@@ -32,3 +32,23 @@ export function comparePrice(markets, draft, skipId) {
   const change = (unitPrice - last.unitPrice) / last.unitPrice
   return { last, unitPrice, change, jump: Math.abs(change) > PRICE_JUMP }
 }
+
+// Price of one unit (for example one kg): total price / quantity, two decimals; null when it cannot be worked out.
+export function unitRate(quantity, price) {
+  const qty = Number(quantity), total = Number(price)
+  if (quantity === '' || price === '' || !(qty > 0) || !(total >= 0)) return null
+  return Math.round((total / qty) * 100) / 100
+}
+
+// A hand-typed rate (optional). It is only shown; the line's total price never changes because of it.
+export function cleanRate(value) {
+  if (value === '' || value === null || value === undefined) return undefined
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
+// What to show as "price per unit": the typed rate if there is one, else total / quantity.
+export function shownRate(line) {
+  const typed = cleanRate(line.rate)
+  return typed !== undefined ? typed : unitRate(line.quantity, line.price)
+}
