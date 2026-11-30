@@ -71,21 +71,26 @@ export default function LiveView() {
   return (
     <div className="live-page">
       <header className="live-head">
-        <div className="live-brand">
-          <img className="live-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
-          <div>
-            <h1>{docs?.main?.messName || 'Nargis Mess'}</h1>
-            <span className="live-badge"><span className="live-dot" />{t('cloud.liveBadge')}</span>
-            {updated && <small>{t('cloud.updated', { time: updated })}</small>}
+        <div className="live-head-top">
+          <div className="live-brand">
+            <img className="live-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
+            <div>
+              <h1>{t('cloud.liveName')}</h1>
+              <div className="live-college">{t('cloud.liveCollege')}</div>
+            </div>
+          </div>
+          <div className="live-head-actions">
+            <button type="button" onClick={() => setLanguage(isEnglish ? 'bn' : 'en')}>
+              {isEnglish ? 'বাংলা' : 'English'}
+            </button>
+            <button type="button" className="live-login-btn" onClick={() => setShowLogin((v) => !v)}>
+              {t('cloud.loginBtn')}
+            </button>
           </div>
         </div>
-        <div className="live-head-actions">
-          <button type="button" onClick={() => setLanguage(isEnglish ? 'bn' : 'en')}>
-            {isEnglish ? 'বাংলা' : 'English'}
-          </button>
-          <button type="button" className="primary-button" onClick={() => setShowLogin((v) => !v)}>
-            {t('cloud.loginBtn')}
-          </button>
+        <div className="live-head-bottom">
+          <span className="live-badge"><span className="live-dot" />{t('cloud.liveBadge')}</span>
+          {updated && <small>{t('cloud.updated', { time: updated })}</small>}
         </div>
       </header>
 
@@ -95,8 +100,8 @@ export default function LiveView() {
         </div>
       )}
 
-      <div className="resident-panel report-filter-panel">
-        <label htmlFor="live-month">{t('cloud.month')}</label>
+      <div className="live-month">
+        <label htmlFor="live-month">📅 {t('cloud.month')}</label>
         <input
           id="live-month"
           type="month"
@@ -105,24 +110,24 @@ export default function LiveView() {
         />
       </div>
 
-      {error && <div className="resident-panel"><p className="field-error">{t('cloud.netError')}</p></div>}
-      {!docs && !error && <div className="resident-panel"><p>{t('cloud.loading')}</p></div>}
-      {docs && !view && <div className="resident-panel"><p>{t('cloud.noData')}</p></div>}
+      {error && <div className="resident-panel live-section"><p className="field-error">{t('cloud.netError')}</p></div>}
+      {!docs && !error && <div className="resident-panel live-section"><p>{t('cloud.loading')}</p></div>}
+      {docs && !view && <div className="resident-panel live-section"><p>{t('cloud.noData')}</p></div>}
 
       {body && (
         <>
           <NoticeList notices={view.notices} />
 
           <div className="live-cards">
-            {started && <div className="resident-stat-card"><span>{t('cloud.expected')}</span><h2>{money(body.collection.totals.expected)}</h2></div>}
-            <div className="resident-stat-card"><span>{t('cloud.collected')}</span><h2>{money(body.collection.totals.collected)}</h2></div>
-            {started && <div className="resident-stat-card"><span>{t('cloud.due')}</span><h2>{money(body.collection.totals.dueAmount)}</h2></div>}
-            <div className="resident-stat-card"><span>{t('cloud.spent')}</span><h2>{money(body.cash.monthSpent)}</h2></div>
-            <div className="resident-stat-card"><span>{t('cloud.cash')}</span><h2>{money(body.cash.inHand)}</h2></div>
+            {started && <div className="live-card live-card-blue"><span className="live-card-ic">🎯</span><span>{t('cloud.expected')}</span><strong>{money(body.collection.totals.expected)}</strong></div>}
+            <div className="live-card live-card-green"><span className="live-card-ic">✅</span><span>{t('cloud.collected')}</span><strong>{money(body.collection.totals.collected)}</strong></div>
+            {started && <div className="live-card live-card-red"><span className="live-card-ic">⏳</span><span>{t('cloud.due')}</span><strong>{money(body.collection.totals.dueAmount)}</strong></div>}
+            <div className="live-card live-card-orange"><span className="live-card-ic">🧾</span><span>{t('cloud.spent')}</span><strong>{money(body.cash.monthSpent)}</strong></div>
+            <div className="live-card live-card-teal"><span className="live-card-ic">💼</span><span>{t('cloud.cash')}</span><strong>{money(body.cash.inHand)}</strong></div>
           </div>
 
-          <div className="resident-panel">
-            <h3>{t('cloud.expenses')}</h3>
+          <div className="resident-panel live-section">
+            <h3><span className="live-ic">💸</span>{t('cloud.expenses')}</h3>
             <div className="table-wrap">
               <table className="history-table">
                 <thead>
@@ -145,8 +150,8 @@ export default function LiveView() {
               </table>
             </div>
           </div>
-          <div className="resident-panel">
-            <h3>{t('cloud.market')}</h3>
+          <div className="resident-panel live-section">
+            <h3><span className="live-ic">🛒</span>{t('cloud.market')}</h3>
             <div className="table-wrap">
               <table className="history-table">
                 <thead>
@@ -172,14 +177,22 @@ export default function LiveView() {
             </div>
           </div>
 
-          <div className="resident-panel">
-            <h3>{t('resp.title')}</h3>
-            <p><strong>{t('resp.managers')}:</strong> {body.team.managers.map(personLabel).join('، ') || '—'}</p>
-            <p><strong>{t('resp.assistants')}:</strong> {body.team.assistants.map(personLabel).join('، ') || '—'}</p>
+          <div className="resident-panel live-section">
+            <h3><span className="live-ic">📋</span>{t('resp.title')}</h3>
+            <div className="dash-team-label">{t('resp.managers')}</div>
+            <div className="dash-chips">
+              {body.team.managers.length === 0 && <span className="dash-muted">—</span>}
+              {body.team.managers.map((p) => <span className="dash-chip dash-chip-manager" key={p.id}>★ {personLabel(p)}</span>)}
+            </div>
+            <div className="dash-team-label" style={{ marginTop: 10 }}>{t('resp.assistants')}</div>
+            <div className="dash-chips">
+              {body.team.assistants.length === 0 && <span className="dash-muted">—</span>}
+              {body.team.assistants.map((p) => <span className="dash-chip" key={p.id}>{personLabel(p)}</span>)}
+            </div>
           </div>
 
-          <div className="resident-panel">
-            <h3>{t('cloud.batches')}</h3>
+          <div className="resident-panel live-section">
+            <h3><span className="live-ic">🏠</span>{t('cloud.batches')}</h3>
             {body.deadline && <p className="dash-muted">{t('coll.deadlineShown', { date: body.deadline })}</p>}
             <div className="coll-legend" aria-label={t('coll.legend')}>
               <span className="coll-dot coll-st-paid" />{t('coll.stPaid')}
@@ -229,8 +242,8 @@ export default function LiveView() {
             </div>
           </div>
 
-          <div className="resident-panel">
-            <h3>{t('cloud.payments')}</h3>
+          <div className="resident-panel live-section">
+            <h3><span className="live-ic">💵</span>{t('cloud.payments')}</h3>
             <div className="table-wrap">
               <table className="history-table">
                 <thead>
