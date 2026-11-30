@@ -1,6 +1,7 @@
 // Numbers for the monthly statement: expense by category, cost per head, leftover.
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
-const inMonth = (item, month) => String(item.date || '').slice(0, 7) === month
+import { accDate } from './accounting.js'
+const inMonth = (item, month) => String(accDate(item) || '').slice(0, 7) === month
 
 // [{ name, amount }] biggest first. Market lines are split by their own category;
 // a market record with no lines counts as one "বাজার" amount.

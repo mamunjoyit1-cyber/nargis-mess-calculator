@@ -1,3 +1,4 @@
+import { accDate } from './accounting.js'
 import { getMonthResponsibility, withCopiedMonth } from './responsibility.js'
 
 // Monthly collection, one table row per batch. Stored inside the main data object:
@@ -243,7 +244,7 @@ export function computeManagerCash(data, month, expenses, markets) {
   const monthReceived = [...byPerson.values()].reduce((total, row) => total + row.amount, 0)
   const spendIn = (inMonth) =>
     [...expenses, ...markets]
-      .filter((item) => inMonth(String(item.date || '').slice(0, 7)))
+      .filter((item) => inMonth(String(accDate(item) || '').slice(0, 7)))
       .reduce((total, item) => total + amount(item), 0)
   const monthSpent = spendIn((key) => key === month)
 

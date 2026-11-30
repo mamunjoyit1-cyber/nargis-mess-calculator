@@ -14,6 +14,7 @@ import html2canvas from 'html2canvas'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { useMessData } from '../store/messData.js'
 import { getMonthResponsibility } from '../utils/responsibility.js'
+import { accDate } from '../utils/accounting.js'
 
 const DEPOSIT_KEY = 'nargis-mess-deposits-v1'
 const EXPENSE_KEY = 'nargis-mess-expenses-v1'
@@ -528,7 +529,7 @@ function ReportManagement() {
   )
 
   const monthlyMarkets = useMemo(
-    () => markets.filter((item) => inRange(item.date, start, end)),
+    () => markets.filter((item) => inRange(accDate(item), start, end)),
     [markets, start, end]
   )
 
@@ -540,7 +541,7 @@ function ReportManagement() {
     () =>
       buildItemRows(
         monthlyMarkets,
-        markets.filter((item) => inRange(item.date, prevStart, prevEnd))
+        markets.filter((item) => inRange(accDate(item), prevStart, prevEnd))
       ),
     [monthlyMarkets, markets, prevStart, prevEnd]
   )
@@ -578,7 +579,7 @@ function ReportManagement() {
 
   // Spending (general + market) compared with the previous period; hidden when it has no records.
   const spendCompare = useMemo(() => {
-    const inPrev = (item) => inRange(item.date, prevStart, prevEnd)
+    const inPrev = (item) => inRange(accDate(item), prevStart, prevEnd)
     const prevExpenses = expenses.filter(inPrev)
     const prevMarkets = markets.filter(inPrev)
     if (prevExpenses.length + prevMarkets.length === 0) return null

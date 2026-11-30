@@ -118,6 +118,7 @@ export default function MarketManagement() {
   )
   const [receipts, setReceipts] = useState([])
   const [date, setDate] = useState(todayLocal())
+  const [forMonth, setForMonth] = useState('') // '' = same month as the date
   const [title, setTitle] = useState('')
   const [shop, setShop] = useState('')
   const [buyerNames, setBuyerNames] = useState([])
@@ -275,7 +276,7 @@ export default function MarketManagement() {
     setEditingId(market.id); setTitle(market.title || ''); setShop(market.shop || '')
     setBuyerNames(Array.isArray(market.buyers) ? market.buyers : (market.buyer ? [market.buyer] : []))
     setPaymentRows(Array.isArray(market.payments) ? market.payments.map(r => ({ ...r })) : [])
-    setEntryStatus(market.status || 'complete'); setDate(market.date || todayLocal()); setNote(market.note || '')
+    setEntryStatus(market.status || 'complete'); setDate(market.date || todayLocal()); setForMonth(market.forMonth || ''); setNote(market.note || '')
     if (market.items?.length) {
       setLines(market.items.map(i => ({ id: i.id || makeId(), itemId: i.itemId || '', name: i.name || '', category: i.category || 'অন্যান্য', quantity: i.quantity ?? '', unit: i.unit || 'কেজি', price: i.price ?? '', note: i.note || '' })))
     } else {
@@ -285,7 +286,7 @@ export default function MarketManagement() {
     setFiles([]); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   function resetForm() {
-    setEditingId(null); setTitle(''); setShop(''); setBuyerNames([]); setPaymentRows([]); setEntryStatus('complete'); setDate(todayLocal()); setNote('')
+    setEditingId(null); setTitle(''); setShop(''); setBuyerNames([]); setPaymentRows([]); setEntryStatus('complete'); setDate(todayLocal()); setForMonth(''); setNote('')
     setLines([]); setDraftLine(newLine()); setEditingLineId(null); setItemSearch(''); setFiles([]); resetErrors()
   }
   function handleSubmit(event) {
@@ -311,7 +312,7 @@ export default function MarketManagement() {
         title: title.trim() || validLines.map(i => i.name).slice(0,3).join(', '),
         shop: shop.trim(), buyer: buyerNames.join(', '), buyers: buyerNames,
         payments: paymentRows.map(r => ({ ...r, amount: Number(r.amount) || 0 })),
-        status: entryStatus, amount: total, date, note: note.trim(), items: validLines,
+        status: entryStatus, amount: total, date, forMonth: forMonth && forMonth !== date.slice(0, 7) ? forMonth : '', note: note.trim(), items: validLines,
         createdAt: editingId ? (markets.find(m => m.id === editingId)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
       }
       setMarkets(current => editingId ? current.map(m => {
@@ -405,6 +406,12 @@ export default function MarketManagement() {
             <label className="mk-field">{t('market.shopLabel')}<input value={shop} onChange={e => setShop(e.target.value)} placeholder={t('market.shopPlaceholder')} /></label>
             <label className="mk-field">{t('market.date')}<Req /><input {...mark('date')} type="date" value={date} onChange={e => { setDate(e.target.value); clear('date') }} /></label>
             <FieldError message={errors.date} />
+            <label className="mk-field">{t('market.forMonth')}
+              <input type="month" value={forMonth || date.slice(0, 7)} onChange={e => setForMonth(e.target.value)} />
+            </label>
+            {forMonth && forMonth !== date.slice(0, 7)
+              ? <div className="price-hint price-hint-warn" role="status">{t('market.forMonthNote', { month: forMonth })}</div>
+              : <small className="dash-muted">{t('market.forMonthHint')}</small>}
           </div>
 
           <div className="mk-step" {...(errors.buyers ? { 'data-error': 'true', className: 'mk-step field-error-box' } : {})}>
@@ -626,7 +633,7 @@ export default function MarketManagement() {
           <tbody>
             {filteredMarkets.map(market => {
               const linked = receipts.filter(r => r.marketId === market.id)
-              return <tr key={market.id}><td>{market.date}</td><td>{market.title}{market.status === 'draft' ? t('market.draftTag') : ''}</td><td>{(market.buyers || (market.buyer ? [market.buyer] : [])).map(buyerLabel).join(', ') || '—'}</td><td>{market.shop || '—'}</td><td>{market.items?.length ? market.items.map(i => `${tv('marketItem', i.name)} (${i.quantity} ${tv('unit', i.unit)})`).join(', ') : t('market.oldRecord')}</td><td>{money(market.amount)}{market.editHistory?.length ? <div><small>{t('market.editedTimes', { count: market.editHistory.length })}</small></div> : null}</td><td>{linked.map(r => <button key={r.id} type="button" className="text-button" onClick={() => openReceipt(r)}>{r.name || t('market.openReceipt')}</button>)}</td><td><button type="button" className="text-button" onClick={() => startEdit(market)}>{t('common.edit')}</button> <button type="button" className="delete-button" onClick={() => removeMarket(market)}>{t('common.delete')}</button></td></tr>
+              return <tr key={market.id}><td>{market.date}{market.forMonth && market.forMonth !== String(market.date).slice(0, 7) ? <div><small>{t('market.countedIn', { month: market.forMonth })}</small></div> : null}</td><td>{market.title}{market.status === 'draft' ? t('market.draftTag') : ''}</td><td>{(market.buyers || (market.buyer ? [market.buyer] : [])).map(buyerLabel).join(', ') || '—'}</td><td>{market.shop || '—'}</td><td>{market.items?.length ? market.items.map(i => `${tv('marketItem', i.name)} (${i.quantity} ${tv('unit', i.unit)})`).join(', ') : t('market.oldRecord')}</td><td>{money(market.amount)}{market.editHistory?.length ? <div><small>{t('market.editedTimes', { count: market.editHistory.length })}</small></div> : null}</td><td>{linked.map(r => <button key={r.id} type="button" className="text-button" onClick={() => openReceipt(r)}>{r.name || t('market.openReceipt')}</button>)}</td><td><button type="button" className="text-button" onClick={() => startEdit(market)}>{t('common.edit')}</button> <button type="button" className="delete-button" onClick={() => removeMarket(market)}>{t('common.delete')}</button></td></tr>
             })}
             {filteredMarkets.length === 0 && <tr><td colSpan="8">{t('market.empty')}</td></tr>}
           </tbody>

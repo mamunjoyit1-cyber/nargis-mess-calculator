@@ -22,6 +22,7 @@ import CollectionManagement from './pages/CollectionManagement.jsx'
 import SettingsManagement from './pages/SettingsManagement.jsx'
 import { useLanguage } from './i18n/useLanguage.js'
 import { displayMessName } from './utils/messName.js'
+import { accDate } from './utils/accounting.js'
 import { getMonthResponsibility, personLabel } from './utils/responsibility.js'
 import NavIcon from './components/NavIcon.jsx'
 import { computeCollection, computeManagerCash } from './utils/collection.js'
@@ -219,7 +220,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
   )
 
   const monthMarkets = useMemo(
-    () => markets.filter(item => (item.date || '').startsWith(selectedMonth)),
+    () => markets.filter(item => (accDate(item) || '').startsWith(selectedMonth)),
     [markets, selectedMonth]
   )
 

@@ -1,12 +1,13 @@
 // Numbers for the dashboard: one month's totals, the comparison with the
 // previous month, and the biggest market items. Read-only, nothing is saved.
+import { accDate } from './accounting.js'
 import { buildItemRows, getPeriod, inRange } from './reportPeriod.js'
 
 const sum = (list) => list.reduce((total, item) => total + (Number(item.amount) || 0), 0)
 
 export function monthTotals(month, deposits, expenses, markets) {
   const { start, end } = getPeriod({ mode: 'month', month })
-  const pick = (list) => list.filter((item) => inRange(item.date, start, end))
+  const pick = (list) => list.filter((item) => inRange(accDate(item), start, end))
   const deposit = sum(pick(deposits))
   const general = sum(pick(expenses))
   const market = sum(pick(markets))
@@ -22,8 +23,8 @@ export function percentChange(now, prev) {
 
 export function topItems(month, markets, limit = 5) {
   const period = getPeriod({ mode: 'month', month })
-  const inPeriod = markets.filter((m) => inRange(m.date, period.start, period.end))
-  const before = markets.filter((m) => inRange(m.date, period.prevStart, period.prevEnd))
+  const inPeriod = markets.filter((m) => inRange(accDate(m), period.start, period.end))
+  const before = markets.filter((m) => inRange(accDate(m), period.prevStart, period.prevEnd))
   return buildItemRows(inPeriod, before)
     .filter((row) => row.status !== 'gone')
     .slice(0, limit)

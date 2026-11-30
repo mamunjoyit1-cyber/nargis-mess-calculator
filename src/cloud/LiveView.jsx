@@ -4,6 +4,7 @@ import { subscribePublic } from './cloud.js'
 import LoginForm from './LoginForm.jsx'
 import DeveloperInfo from '../components/DeveloperInfo.jsx'
 import { computeCollection, computeManagerCash, getDeadline, todayKey, batchStatus, paidPercent } from '../utils/collection.js'
+import { accDate } from '../utils/accounting.js'
 import NoticeList from '../components/NoticeList.jsx'
 import { getMonthResponsibility, currentMonthKey, personLabel } from '../utils/responsibility.js'
 
@@ -48,7 +49,7 @@ export default function LiveView() {
     const collection = computeCollection(data, month)
     const cash = computeManagerCash(data, month, expenses, markets)
     const team = getMonthResponsibility(data, month)
-    const inMonth = (item) => String(item.date || '').slice(0, 7) === month
+    const inMonth = (item) => String(accDate(item) || '').slice(0, 7) === month
     const monthExpenses = expenses.filter(inMonth)
     const monthMarkets = markets.filter(inMonth)
     const payments = []
