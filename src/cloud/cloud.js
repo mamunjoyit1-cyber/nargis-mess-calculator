@@ -373,7 +373,7 @@ export function buildPublicDocs() {
     },
     notices: {
       updatedAt: now,
-      list: JSON.stringify(readJson('nargis-mess-notices-v1', []).map((n) => ({ id: n.id, text: n.text, until: n.until || '', at: n.at || 0, by: n.by || '' }))),
+      list: JSON.stringify(readJson('nargis-mess-notices-v1', []).map((n) => ({ id: n.id, title: n.title || '', text: n.text, sign: n.sign || '', until: n.until || '', at: n.at || 0, by: n.by || '' }))),
     },
     market: {
       updatedAt: now,

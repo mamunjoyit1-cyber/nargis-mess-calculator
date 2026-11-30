@@ -1343,3 +1343,20 @@ tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
 .ecoll-add { display: flex; gap: 8px; margin-top: 10px; }
 .ecoll-add .ecoll-input { flex: 1; }
 .live-others { margin-top: 10px; }
+
+/* Digital notice board */
+.notice-board { background: linear-gradient(135deg, #0f5132, #198754); border-radius: 18px; padding: 12px 12px 14px; box-shadow: 0 6px 16px rgba(15,81,50,.25); }
+.notice-board > h3 { color: #fff; margin: 0 0 10px; font-size: 1.05rem; }
+.notice-panel > h3 { color: #0f5132; }
+.notice-cards { display: grid; gap: 12px; }
+.notice-card { position: relative; background: #fffdf5; border-radius: 12px; padding: 16px 14px 10px; border-left: 5px solid #f59e0b; box-shadow: 0 3px 8px rgba(0,0,0,.12); color: #1f2937; }
+.notice-pin { position: absolute; top: -8px; right: 12px; font-size: 1.3rem; transform: rotate(18deg); }
+.notice-card-title { margin: 0 24px 6px 0; font-size: 1.05rem; color: #0f5132; }
+.notice-card-text { margin: 0; white-space: pre-wrap; line-height: 1.65; overflow-wrap: anywhere; }
+.notice-sign { margin-top: 12px; padding-top: 8px; border-top: 1px dashed #d6c38b; display: grid; gap: 2px; text-align: right; }
+.notice-sign span { font-size: .85rem; color: #6b7280; }
+.notice-sign strong { color: #0f5132; }
+.notice-card-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: .75rem; color: #6b7280; flex-wrap: wrap; }
+.notice-card-expired { opacity: .55; filter: grayscale(.5); }
+.notice-del { margin-top: 8px; }
+.live-page > .notice-board { margin-left: 14px; margin-right: 14px; }
