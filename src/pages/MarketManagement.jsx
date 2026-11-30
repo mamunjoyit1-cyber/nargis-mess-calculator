@@ -583,6 +583,13 @@ export default function MarketManagement() {
             <strong>{t('market.marketTotal')}: {money(total)}</strong>
             <p>{t('market.totalHint')}</p>
           </div>
+          {lines.length > 0 && (
+            <div className="mk-preview-top">
+              <button type="submit" className="primary-button" disabled={saving}>
+                {saving ? t('market.saving') : editingId ? t('market.previewEdit') : t('market.previewAdd')}
+              </button>
+            </div>
+          )}
           <div className="resident-panel" style={{ marginTop: 14 }}>
             <h3>{t('market.summaryHeading')}</h3>
             <div className="resident-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}><span>{t('market.totalItems')}: {lines.length}</span><span>{t('market.productCost')}: {money(productTotal)}</span><span>{t('market.extraCost')}: {money(extraTotal)}</span></div>

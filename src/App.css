@@ -1360,3 +1360,6 @@ tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
 .notice-card-expired { opacity: .55; filter: grayscale(.5); }
 .notice-del { margin-top: 8px; }
 .live-page > .notice-board { margin-left: 14px; margin-right: 14px; }
+
+.mk-preview-top { margin-top: 12px; }
+.mk-preview-top .primary-button { width: 100%; padding: 14px; font-size: 1rem; }
