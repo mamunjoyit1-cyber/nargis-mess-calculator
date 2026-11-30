@@ -11,6 +11,7 @@ import { useFormErrors } from '../hooks/useFormErrors.js'
 import { FieldError, Req } from '../components/FormBits.jsx'
 import { useMessData } from '../store/messData.js'
 import { getMonthResponsibility } from '../utils/responsibility.js'
+import { comparePrice } from '../utils/priceMemory.js'
 
 const MARKET_KEY = 'nargis-mess-market-v1'
 const ITEM_KEY = 'nargis-mess-item-catalog-v1'
@@ -365,6 +366,7 @@ export default function MarketManagement() {
   }, [markets, items])
   const buyerChipNames = Array.from(new Set([...responsibleNames, ...buyerNames, STAFF_BUYER]))
   const selectedCatalogItem = items.find(item => item.id === draftLine.itemId)
+  const priceHint = comparePrice(markets, draftLine, editingId)
   const stepNumber = (n) => (isEnglish ? String(n) : ['', '১', '২', '৩', '৪'][n])
   const showFullItemList = showAllItems || itemSearch.trim() !== ''
 
@@ -502,6 +504,17 @@ export default function MarketManagement() {
               <div className="mk-step-title"><span className="mk-num">{stepNumber(3)}</span>{t('market.step3')}</div>
               <input {...mark('linePrice', 'mk-input')} type="number" min="0" step="any" value={draftLine.price} onChange={e => { updateDraft('price', e.target.value); clear('linePrice'); clear('lines') }} placeholder={t('market.lineTotalPlaceholder')} />
               <FieldError message={errors.linePrice} />
+              {priceHint && (
+                <div className={`price-hint${priceHint.jump ? ' price-hint-warn' : ''}`} role="status">
+                  {t(priceHint.jump ? 'market.priceJump' : 'market.priceLast', {
+                    last: money(Math.round(priceHint.last.unitPrice * 100) / 100),
+                    now: money(Math.round(priceHint.unitPrice * 100) / 100),
+                    unit: tv('unit', priceHint.last.unit),
+                    date: priceHint.last.date,
+                    pct: `${priceHint.change > 0 ? '+' : '−'}${Math.round(Math.abs(priceHint.change) * 100)}%`,
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="mk-step">

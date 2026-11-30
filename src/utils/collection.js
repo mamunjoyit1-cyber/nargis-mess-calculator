@@ -334,3 +334,36 @@ export function withPersonNameInCollections(data, month, personId, name) {
   })
   return { ...data, collections: { ...all, [month]: { ...entry, batches } } }
 }
+
+// ───── Deadline and colours (one deadline per month, same for every batch) ─────
+export function getDeadline(data, month) {
+  const entry = (data.collections || {})[month]
+  return entry && typeof entry.deadline === 'string' ? entry.deadline : ''
+}
+
+export function withDeadline(data, month, date) {
+  return withMonth(data, month, (entry) => ({ ...entry, deadline: date || '' }))
+}
+
+// Today as YYYY-MM-DD in the phone's own time zone (kept outside components on purpose).
+export function todayKey() {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+// paid = everything collected · partial = some money, not all · overdue = deadline passed with money still due
+// waiting = nothing yet but the deadline has not passed (or there is none) · none = no students / no amount
+export function batchStatus(row, deadline, today) {
+  if (!row.expected || row.expected <= 0) return 'none'
+  if (row.collected >= row.expected) return 'paid'
+  const late = !!deadline && today > deadline
+  if (late) return 'overdue'
+  return row.collected > 0 ? 'partial' : 'waiting'
+}
+
+// 0..100 for the little progress bar
+export function paidPercent(row) {
+  if (!row.expected || row.expected <= 0) return 0
+  return Math.max(0, Math.min(100, Math.round((row.collected / row.expected) * 100)))
+}

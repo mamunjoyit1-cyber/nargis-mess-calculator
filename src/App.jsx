@@ -4,6 +4,7 @@ import './App.css'
 
 import CloudChip from './cloud/CloudChip.jsx'
 import UserMenu from './cloud/UserMenu.jsx'
+import NoticeBoard from './components/NoticeBoard.jsx'
 import { useAuth } from './cloud/hooks.js'
 import { useMessData } from './store/messData.js'
 import ResidentManagement from './pages/ResidentManagement.jsx'
@@ -13,6 +14,8 @@ import ExpenseManagement from './pages/ExpenseManagement.jsx'
 // The Reports page brings the heavy Excel/PDF libraries, so it loads only when opened.
 const ReportManagement = lazy(() => import('./pages/ReportManagement.jsx'))
 const CollectionReport = lazy(() => import('./pages/CollectionReport.jsx'))
+const HelpPage = lazy(() => import('./pages/HelpPage.jsx'))
+const MonthlyStatement = lazy(() => import('./pages/MonthlyStatement.jsx'))
 import MarketManagement from './pages/MarketManagement.jsx'
 import ResponsibilityManagement from './pages/ResponsibilityManagement.jsx'
 import CollectionManagement from './pages/CollectionManagement.jsx'
@@ -72,9 +75,21 @@ const menuItems = [
   },
   {
     icon: 'report',
+    label: 'মাসিক বিবরণী',
+    short: { bn: 'মাসিক বিবরণী', en: 'Statement' },
+    subtitle: { bn: 'মাসের আয়, খরচ, মাথাপিছু খরচ ও চার্ট', en: 'Month income, expense, cost per head and chart' },
+  },
+  {
+    icon: 'report',
     label: 'রিপোর্ট',
     short: { bn: 'রিপোর্ট', en: 'Reports' },
     subtitle: { bn: 'মাসিক রিপোর্ট ও এক্সপোর্ট', en: 'Monthly reports and exports' },
+  },
+  {
+    icon: 'help',
+    label: 'সহায়িকা',
+    short: { bn: 'সহায়িকা', en: 'Help' },
+    subtitle: { bn: 'অ্যাপ ব্যবহারের সহজ নিয়ম', en: 'Simple guide to using the app' },
   },
   {
     icon: 'settings',
@@ -116,7 +131,9 @@ const menuTranslations = {
   'মেস ম্যানেজার': { bn: 'মেস ম্যানেজার', en: 'Mess Manager' },
   'রিপোর্ট': { bn: 'রিপোর্ট', en: 'Reports' },
   'কালেকশন রিপোর্ট': { bn: 'কালেকশন রিপোর্ট', en: 'Collection Report' },
+  'মাসিক বিবরণী': { bn: 'মাসিক বিবরণী', en: 'Monthly Statement' },
   'সেটিংস': { bn: 'সেটিংস', en: 'Settings' },
+  'সহায়িকা': { bn: 'সহায়িকা', en: 'Help' },
   'বাজার ও রসিদ': { bn: 'বাজার ও রসিদ', en: 'Market & Receipts' },
 }
 
@@ -333,6 +350,8 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
 
   return (
     <div className="dashboard-page">
+
+      <NoticeBoard />
 
       {remindBackup && (
         <section className="backup-reminder" role="alert">
@@ -943,9 +962,17 @@ function App() {
             <Suspense fallback={<div className="panel">{t('pageLoading')}</div>}>
               <CollectionReport />
             </Suspense>
+          ) : activePage === 'মাসিক বিবরণী' ? (
+            <Suspense fallback={<div className="panel">{t('pageLoading')}</div>}>
+              <MonthlyStatement />
+            </Suspense>
           ) : activePage === 'রিপোর্ট' ? (
             <Suspense fallback={<div className="panel">{t('pageLoading')}</div>}>
               <ReportManagement />
+            </Suspense>
+          ) : activePage === 'সহায়িকা' ? (
+            <Suspense fallback={<div className="panel">{t('pageLoading')}</div>}>
+              <HelpPage />
             </Suspense>
           ) : activePage === 'সেটিংস' ? (
             <SettingsManagement

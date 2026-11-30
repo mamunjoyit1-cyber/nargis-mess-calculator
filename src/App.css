@@ -1245,3 +1245,36 @@ textarea.field-error { border-color: #d92d20 !important; background: #fff6f5 !im
 .user-menu-who { display: grid; gap: 2px; padding: 2px 4px 6px; border-bottom: 1px solid #e5e7eb; }
 .user-menu-who small { color: #6b7280; }
 .user-menu-logout { width: 100%; padding: 9px; border-radius: 8px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; font-weight: 600; cursor: pointer; }
+
+/* Notices, deadline colours, progress bar */
+.notice-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 14px; }
+.notice-box h3 { margin: 0 0 6px; font-size: 1rem; }
+.notice-item { margin: 4px 0; }
+.notice-form { display: grid; gap: 6px; margin-bottom: 12px; }
+.notice-form textarea, .notice-form input { padding: 8px; font: inherit; width: 100%; box-sizing: border-box; }
+.notice-form textarea[data-error="true"] { border: 2px solid #dc2626; background: #fef2f2; }
+.notice-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #e5e7eb; }
+.notice-expired { opacity: .55; }
+.coll-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: .8rem; margin: 6px 0 10px; }
+.coll-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
+.coll-dot.coll-st-paid { background: #86efac; }
+.coll-dot.coll-st-partial { background: #fde047; }
+.coll-dot.coll-st-overdue { background: #fca5a5; }
+.coll-dot.coll-st-waiting { background: #e5e7eb; }
+tr.coll-st-paid > td { background: #ecfdf5; }
+tr.coll-st-partial > td { background: #fefce8; }
+tr.coll-st-overdue > td { background: #fef2f2; }
+tr.coll-st-waiting > td { background: #f8fafc; }
+.coll-bar { display: block; height: 5px; border-radius: 3px; background: #e5e7eb; margin-top: 4px; overflow: hidden; min-width: 40px; }
+.coll-bar > span { display: block; height: 100%; background: #16a34a; }
+tr.coll-st-overdue .coll-bar > span { background: #dc2626; }
+tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
+
+.price-hint { margin-top: 6px; font-size: .85rem; color: #475569; }
+.price-hint-warn { background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; border-radius: 8px; padding: 8px 10px; }
+
+.stmt-chart { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; }
+.stmt-chart table { flex: 1 1 220px; }
+
+.help-box summary { cursor: pointer; padding: 4px 0; }
+.help-box ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }

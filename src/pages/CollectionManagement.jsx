@@ -11,6 +11,11 @@ import {
   computeCollection,
   computeManagerCash,
   withPerHead,
+  withDeadline,
+  getDeadline,
+  todayKey,
+  batchStatus,
+  paidPercent,
   withStudents,
   withPayment,
   withoutPayment,
@@ -76,6 +81,10 @@ function CollectionManagement() {
     }
     if (amount === result.perHead) return
     updateMessData(withPerHead(data, month, amount))
+  }
+
+  function saveDeadline(value) {
+    updateMessData(withDeadline(data, month, value))
   }
 
   function saveStudents(row, value) {
@@ -256,6 +265,8 @@ function CollectionManagement() {
   }
 
   const { totals } = result
+  const deadline = getDeadline(data, month)
+  const today = todayKey()
 
   return (
     <div className="resident-page">
@@ -289,6 +300,15 @@ function CollectionManagement() {
         />
         <FieldError message={errors.perHead} />
         <small>{t('coll.perHeadHint')}</small>
+        <label htmlFor="coll-deadline" style={{ marginTop: 10, display: 'block' }}>{t('coll.deadline')}</label>
+        <input
+          id="coll-deadline"
+          type="date"
+          key={`${month}-${deadline}`}
+          defaultValue={deadline}
+          onChange={(event) => saveDeadline(event.target.value)}
+        />
+        <small>{t('coll.deadlineHint')}</small>
         <button type="button" onClick={prepareThisMonth} style={{ marginTop: 10 }}>
           {t('coll.prepare')}
         </button>
@@ -319,6 +339,12 @@ function CollectionManagement() {
       <div className="resident-panel">
         <h3>{t('coll.tableTitle')}</h3>
         <p className="dash-muted">{t('coll.studentsHint')}</p>
+        <div className="coll-legend" aria-label={t('coll.legend')}>
+          <span className="coll-dot coll-st-paid" />{t('coll.stPaid')}
+          <span className="coll-dot coll-st-partial" />{t('coll.stPartial')}
+          <span className="coll-dot coll-st-overdue" />{t('coll.stOverdue')}
+          <span className="coll-dot coll-st-waiting" />{t('coll.stWaiting')}
+        </div>
 
         {result.rows.length === 0 ? (
           <p>{t('coll.noBatches')}</p>
@@ -343,7 +369,7 @@ function CollectionManagement() {
                 const isOpen = !!openRows[row.batch.id]
                 return (
                   <tbody key={row.batch.id}>
-                    <tr className="coll-row">
+                    <tr className={`coll-row coll-st-${batchStatus(row, deadline, today)}`}>
                       <td>
                         <button
                           type="button"
@@ -354,6 +380,9 @@ function CollectionManagement() {
                         >
                           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span> <strong>{row.batch.name}</strong>
                         </button>
+                        <span className="coll-bar" aria-hidden="true">
+                          <span style={{ width: `${paidPercent(row)}%` }} />
+                        </span>
                       </td>
                       <td>
                         <input

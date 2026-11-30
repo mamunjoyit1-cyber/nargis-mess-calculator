@@ -3,7 +3,8 @@ import { useLanguage } from '../i18n/useLanguage.js'
 import { subscribePublic } from './cloud.js'
 import LoginForm from './LoginForm.jsx'
 import DeveloperInfo from '../components/DeveloperInfo.jsx'
-import { computeCollection, computeManagerCash } from '../utils/collection.js'
+import { computeCollection, computeManagerCash, getDeadline, todayKey, batchStatus, paidPercent } from '../utils/collection.js'
+import NoticeList from '../components/NoticeList.jsx'
 import { getMonthResponsibility, currentMonthKey } from '../utils/responsibility.js'
 
 const money = (value) => `৳\u00a0${Math.round(Number(value) || 0).toLocaleString('en-US')}`
@@ -37,7 +38,8 @@ export default function LiveView() {
     }
     const expenses = docs.expenses ? parse(docs.expenses.list, []) : []
     const markets = docs.market ? parse(docs.market.list, []) : []
-    return { data, expenses, markets }
+    const notices = docs.notices ? parse(docs.notices.list, []) : []
+    return { data, expenses, markets, notices }
   }, [docs])
 
   const body = useMemo(() => {
@@ -55,7 +57,7 @@ export default function LiveView() {
       list.forEach((p) => payments.push({ ...p, batch: row.batch.name }))
     })
     payments.sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    return { collection, cash, team, monthExpenses, monthMarkets, payments }
+    return { collection, cash, team, monthExpenses, monthMarkets, payments, deadline: getDeadline(data, month), today: todayKey() }
   }, [view, month])
 
   const updated = docs && docs.main && docs.main.updatedAt
@@ -102,6 +104,8 @@ export default function LiveView() {
 
       {body && (
         <>
+          <NoticeList notices={view.notices} />
+
           <div className="live-cards">
             <div className="resident-stat-card"><span>{t('cloud.expected')}</span><h2>{money(body.collection.totals.expected)}</h2></div>
             <div className="resident-stat-card"><span>{t('cloud.collected')}</span><h2>{money(body.collection.totals.collected)}</h2></div>
@@ -169,6 +173,13 @@ export default function LiveView() {
 
           <div className="resident-panel">
             <h3>{t('cloud.batches')}</h3>
+            {body.deadline && <p className="dash-muted">{t('coll.deadlineShown', { date: body.deadline })}</p>}
+            <div className="coll-legend" aria-label={t('coll.legend')}>
+              <span className="coll-dot coll-st-paid" />{t('coll.stPaid')}
+              <span className="coll-dot coll-st-partial" />{t('coll.stPartial')}
+              <span className="coll-dot coll-st-overdue" />{t('coll.stOverdue')}
+              <span className="coll-dot coll-st-waiting" />{t('coll.stWaiting')}
+            </div>
             <div className="table-wrap">
               <table className="history-table">
                 <thead>
@@ -184,8 +195,11 @@ export default function LiveView() {
                 </thead>
                 <tbody>
                   {body.collection.rows.map((row) => (
-                    <tr key={row.batch.id}>
-                      <td><strong>{row.batch.name}</strong></td>
+                    <tr key={row.batch.id} className={`coll-st-${batchStatus(row, body.deadline, body.today)}`}>
+                      <td>
+                        <strong>{row.batch.name}</strong>
+                        <span className="coll-bar" aria-hidden="true"><span style={{ width: `${paidPercent(row)}%` }} /></span>
+                      </td>
                       <td>{row.students}</td>
                       <td>{row.paidCount}</td>
                       <td>{row.dueCount}</td>

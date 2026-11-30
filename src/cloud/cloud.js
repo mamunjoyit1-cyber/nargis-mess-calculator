@@ -323,6 +323,10 @@ export function buildPublicDocs() {
       updatedAt: now,
       list: JSON.stringify(readJson('nargis-mess-expenses-v1', [])),
     },
+    notices: {
+      updatedAt: now,
+      list: JSON.stringify(readJson('nargis-mess-notices-v1', []).map((n) => ({ id: n.id, text: n.text, until: n.until || '', at: n.at || 0, by: n.by || '' }))),
+    },
     market: {
       updatedAt: now,
       // Only what a viewer needs: no payment rows, no edit history.
@@ -363,7 +367,7 @@ export async function publishPublic() {
 // Used by the public live page: no login needed.
 export function subscribePublic(onChange, onError) {
   const state = {}
-  const unsubscribers = ['main', 'expenses', 'market'].map((name) =>
+  const unsubscribers = ['main', 'expenses', 'market', 'notices'].map((name) =>
     onSnapshot(
       doc(db, 'public', name),
       (snap) => {

@@ -202,3 +202,17 @@ Owner explained how the mess really works (see decisions below); the app was reo
 
 ## Phase 20: live page order + developer card
 - Live page order: summary cards, other expenses, market, this month's duties, collection by batch, payments, developer card (`DeveloperInfo`, same card as in Settings; data from `src/config/developer.js`).
+
+## Phase 21 — Notice board + deadline colours (stage 1)
+- `utils/notices.js`, `components/NoticeBoard.jsx` (staff write/delete, optional end date), `NoticeList.jsx` (read-only, live page).
+- Notices are published as the public doc `public/notices`.
+- One payment deadline per month (`collections[month].deadline`); batch rows coloured: paid=green, partial=yellow, overdue=red (after deadline and still owing), waiting=grey; progress bar under batch name. Same on live page.
+
+## Phase 22 — Price memory (stage 2)
+- `utils/priceMemory.js`: last purchase of the same item (same name + unit, other records, newest date); unit price = line total ÷ quantity. Warning when it differs by more than 30%; never blocks saving. Shown under the price field in market entry (`.price-hint`).
+
+## Phase 23 — Monthly statement (stage 3)
+- `pages/MonthlyStatement.jsx` + `utils/statement.js`: total collected, total expense (other + market), cost per head = month expense ÷ month students, leftover, SVG donut + table by category, batch table. PDF download / WhatsApp text / PDF share (same flow as Collection Report). Menu item "মাসিক বিবরণী".
+
+## Phase 24 — Help page (stage 4)
+- `pages/HelpPage.jsx` + `utils/helpContent.js` (bn/en text, plain data). Menu item "সহায়িকা".
