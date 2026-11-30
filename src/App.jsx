@@ -22,7 +22,7 @@ import CollectionManagement from './pages/CollectionManagement.jsx'
 import SettingsManagement from './pages/SettingsManagement.jsx'
 import { useLanguage } from './i18n/useLanguage.js'
 import { displayMessName } from './utils/messName.js'
-import { getMonthResponsibility } from './utils/responsibility.js'
+import { getMonthResponsibility, personLabel } from './utils/responsibility.js'
 import NavIcon from './components/NavIcon.jsx'
 import { computeCollection, computeManagerCash } from './utils/collection.js'
 import { shouldRemindBackup, snoozeBackupReminder, daysSinceBackup } from './services/backupService.js'
@@ -515,7 +515,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
               <div className="dash-chips">
                 {team.managers.length === 0 && <span className="dash-muted">—</span>}
                 {team.managers.map(person => (
-                  <span className="dash-chip dash-chip-manager" key={person.id}>★ {person.name}</span>
+                  <span className="dash-chip dash-chip-manager" key={person.id}>★ {personLabel(person)}</span>
                 ))}
               </div>
             </div>
@@ -524,7 +524,7 @@ function Dashboard({ isEnglish, changePage, data, messName }) {
               <div className="dash-chips">
                 {team.assistants.length === 0 && <span className="dash-muted">—</span>}
                 {team.assistants.map(person => (
-                  <span className="dash-chip" key={person.id}>{person.name}</span>
+                  <span className="dash-chip" key={person.id}>{personLabel(person)}</span>
                 ))}
               </div>
             </div>

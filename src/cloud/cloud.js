@@ -307,6 +307,18 @@ function readJson(key, fallback) {
   }
 }
 
+// Adds each person's batch ("room") to the monthly duty lists, so the live page can show
+// "name (B3)" without publishing the resident list.
+function withBatchInTeam(data) {
+  const residents = data.residents || []
+  const out = {}
+  Object.entries(data.responsibilities || {}).forEach(([month, entry]) => {
+    const fix = (list) => (Array.isArray(list) ? list : []).map((p) => ({ ...p, room: p.room || residents.find((r) => r.id === p.id)?.room || '' }))
+    out[month] = { ...entry, managers: fix(entry?.managers), assistants: fix(entry?.assistants) }
+  })
+  return out
+}
+
 // Only safe parts: no receipts (they never leave the phone anyway), no settings, no resident list.
 export function buildPublicDocs() {
   const data = readJson('nargis-mess-data-v1', {})
@@ -317,7 +329,7 @@ export function buildPublicDocs() {
       messName: localStorage.getItem('nargis-mess-name-v1') || 'Nargis Mess',
       batches: (data.batches || []).map((batch) => ({ id: batch.id, name: batch.name, ended: !!batch.ended })),
       collections: JSON.stringify(data.collections || {}),
-      responsibilities: JSON.stringify(data.responsibilities || {}),
+      responsibilities: JSON.stringify(withBatchInTeam(data)),
     },
     expenses: {
       updatedAt: now,

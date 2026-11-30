@@ -5,7 +5,7 @@ import LoginForm from './LoginForm.jsx'
 import DeveloperInfo from '../components/DeveloperInfo.jsx'
 import { computeCollection, computeManagerCash, getDeadline, todayKey, batchStatus, paidPercent } from '../utils/collection.js'
 import NoticeList from '../components/NoticeList.jsx'
-import { getMonthResponsibility, currentMonthKey } from '../utils/responsibility.js'
+import { getMonthResponsibility, currentMonthKey, personLabel } from '../utils/responsibility.js'
 
 const money = (value) => `৳\u00a0${Math.round(Number(value) || 0).toLocaleString('en-US')}`
 
@@ -173,8 +173,8 @@ export default function LiveView() {
 
           <div className="resident-panel">
             <h3>{t('resp.title')}</h3>
-            <p><strong>{t('resp.managers')}:</strong> {body.team.managers.map((p) => p.name).join('، ') || '—'}</p>
-            <p><strong>{t('resp.assistants')}:</strong> {body.team.assistants.map((p) => p.name).join('، ') || '—'}</p>
+            <p><strong>{t('resp.managers')}:</strong> {body.team.managers.map(personLabel).join('، ') || '—'}</p>
+            <p><strong>{t('resp.assistants')}:</strong> {body.team.assistants.map(personLabel).join('، ') || '—'}</p>
           </div>
 
           <div className="resident-panel">

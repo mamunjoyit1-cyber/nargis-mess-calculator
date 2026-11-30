@@ -13,6 +13,9 @@ export function previousMonthKey(month) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
+// "name (B3)": the person's batch in brackets when known
+export const personLabel = (person) => (person.room ? `${person.name} (${person.room})` : person.name)
+
 export function getMonthResponsibility(data, month) {
   const entry = (data.responsibilities || {})[month] || {}
   const residents = data.residents || []
@@ -21,7 +24,7 @@ export function getMonthResponsibility(data, month) {
   const resolve = (list) =>
     (Array.isArray(list) ? list : []).map((person) => {
       const resident = residents.find((item) => item.id === person.id)
-      return { id: person.id, name: person.name || resident?.name || '' }
+      return { id: person.id, name: person.name || resident?.name || '', room: resident?.room || person.room || '' }
     })
   const managers = resolve(entry.managers)
   const assistants = resolve(entry.assistants)

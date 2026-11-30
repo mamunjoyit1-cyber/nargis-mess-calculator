@@ -1290,3 +1290,8 @@ tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
 .live-head-actions { flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
 .live-head-actions button { padding: 6px 12px; font-size: .85rem; min-height: 0; white-space: nowrap; }
 .live-brand h1 { overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .page-subheading { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-title { overflow: hidden; }
+}
