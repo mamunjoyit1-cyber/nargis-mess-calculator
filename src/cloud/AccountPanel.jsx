@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from './hooks.js'
 import { useLanguage } from '../i18n/useLanguage.js'
 import { changeOwnPassword, fetchChangeLog, fetchLoginLog, logout } from './cloud.js'
+import { dhakaDateTime } from '../utils/dhaka.js'
 
 // Settings card: who is logged in, change own password, log out, and (admin only) the login log.
 export default function AccountPanel() {
@@ -84,7 +85,7 @@ export default function AccountPanel() {
                 {(log || []).map((row) => (
                   <tr key={row.id}>
                     <td>{row.username}</td>
-                    <td>{new Date(row.at).toLocaleString(isEnglish ? 'en-GB' : 'bn-BD')}</td>
+                    <td>{dhakaDateTime(row.at, isEnglish)}</td>
                     <td>{row.device}</td>
                     <td>{row.ip || '—'}</td>
                   </tr>
@@ -110,7 +111,7 @@ export default function AccountPanel() {
               <tbody>
                 {(changes || []).map((row) => (
                   <tr key={row.id}>
-                    <td>{new Date(row.at).toLocaleString(isEnglish ? 'en-GB' : 'bn-BD')}</td>
+                    <td>{dhakaDateTime(row.at, isEnglish)}</td>
                     <td>{row.by}</td>
                     <td>
                       <strong>{t(`audit.act.${row.action}`)}</strong> · {t(`audit.area.${row.area}`)}

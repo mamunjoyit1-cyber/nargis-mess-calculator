@@ -1,10 +1,11 @@
+import { monthDhaka } from './dhaka.js'
 // Monthly responsibilities: who is manager (full responsibility) and who is
 // assistant in a given month. Stored inside the main data object:
 //   data.responsibilities = { 'YYYY-MM': { managers: [{id, name}], assistants: [{id, name}] } }
 // The saved name is only a fallback for residents who were deleted later.
 
 export function currentMonthKey() {
-  return new Date().toLocaleDateString('en-CA').slice(0, 7)
+  return monthDhaka()
 }
 
 export function previousMonthKey(month) {

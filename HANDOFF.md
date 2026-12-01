@@ -227,3 +227,7 @@ Owner explained how the mess really works (see decisions below); the app was reo
 - Extra rows: `data.collections[month].others = [{id,name,amount}]` (default ছাত্র/স্টাফ/শিক্ষক, add/rename/remove). Only money, no expected amount. They are inside `totals.collected` (and `totals.others`, `totals.batchCollected`), shown on dashboard, live page, statement, collection report (+Excel), and written to the deposits list.
 - `computeManagerCash`: a month with handovers recorded counts them (old way); a month without counts the collected money as being with the managers.
 - Market entry: optional hand-typed `rate` per line (display only, total unchanged); `unitRate/shownRate/cleanRate` in `utils/priceMemory.js`.
+
+## Phase 27 — Bangladesh time
+- `utils/dhaka.js` (`todayDhaka`, `monthDhaka`, `dhakaDateTime`, `dhakaDate`, TIME_ZONE = 'Asia/Dhaka'). "Today", the current month, default dates of new entries, backup file names/snooze and every shown timestamp (notices, live page "updated", login/change logs) use it, whatever the phone's own zone is. Stored entry dates stay plain YYYY-MM-DD text; only "today" changed.
+- Simple collection page + notice board + digital notices etc. see phases 25-26.

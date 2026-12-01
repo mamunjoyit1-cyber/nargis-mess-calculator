@@ -27,6 +27,7 @@ import {
   removePaymentFromDeposits,
   personOptions,
 } from '../utils/collection.js'
+import { todayDhaka } from '../utils/dhaka.js'
 
 const money = (amount) =>
   `৳\u00a0${Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
@@ -49,7 +50,7 @@ function usePhone() {
 const newId = () => Date.now()
 
 function todayLocal() {
-  return new Date().toLocaleDateString('en-CA')
+  return todayDhaka()
 }
 
 function CollectionManagement() {

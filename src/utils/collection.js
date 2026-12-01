@@ -1,5 +1,6 @@
 import { accDate } from './accounting.js'
 import { getMonthResponsibility, withCopiedMonth } from './responsibility.js'
+import { todayDhaka } from './dhaka.js'
 
 // Monthly collection, one table row per batch. Stored inside the main data object:
 //   data.collections['YYYY-MM'] = {
@@ -378,11 +379,9 @@ export function withDeadline(data, month, date) {
   return withMonth(data, month, (entry) => ({ ...entry, deadline: date || '' }))
 }
 
-// Today as YYYY-MM-DD in the phone's own time zone (kept outside components on purpose).
+// Today as YYYY-MM-DD in Bangladesh time (kept outside components on purpose).
 export function todayKey() {
-  const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return todayDhaka()
 }
 
 // paid = everything collected · partial = some money, not all · overdue = deadline passed with money still due

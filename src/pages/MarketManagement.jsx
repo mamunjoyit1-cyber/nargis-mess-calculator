@@ -12,6 +12,7 @@ import { FieldError, Req } from '../components/FormBits.jsx'
 import { useMessData } from '../store/messData.js'
 import { getMonthResponsibility } from '../utils/responsibility.js'
 import { comparePrice, unitRate, shownRate, cleanRate } from '../utils/priceMemory.js'
+import { todayDhaka } from '../utils/dhaka.js'
 
 const MARKET_KEY = 'nargis-mess-market-v1'
 const ITEM_KEY = 'nargis-mess-item-catalog-v1'
@@ -71,8 +72,7 @@ const UNITS = ['কেজি','গ্রাম','পিস','টি','ডজন'
 const CATEGORIES = ['শস্য ও ডাল','সবজি','মাছ','মাংস','দুধ ও ডিম','মসলা','মসলা ও রান্নার সামগ্রী','গ্যাস','যাতায়াত','অন্যান্য','অন্যান্য খরচ']
 
 function todayLocal() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+  return todayDhaka()
 }
 function readList(key, fallback = []) {
   try {

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useMessData } from '../store/messData.js'
 import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
+import { todayDhaka } from '../utils/dhaka.js'
 
 const STORAGE_KEY = 'nargis-mess-deposits-v1'
 
@@ -54,7 +55,7 @@ function DepositManagement() {
   const emptyForm = {
     residentId: '',
     amount: '',
-    date: new Date().toLocaleDateString('en-CA'),
+    date: todayDhaka(),
     note: '',
   }
 

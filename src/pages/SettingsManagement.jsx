@@ -14,6 +14,7 @@ import {
   daysSinceBackup,
   isStoragePersistent,
 } from '../services/backupService.js'
+import { todayDhaka } from '../utils/dhaka.js'
 
 const SETTINGS_KEY = 'nargis-mess-settings-v1'
 
@@ -93,7 +94,7 @@ export default function SettingsManagement({ isEnglish, setLanguage, setMessName
   }
 
   const backupFileName = () =>
-    `nargis-mess-backup${withReceipts ? '' : '-data-only'}-${new Date().toISOString().slice(0, 10)}.json`
+    `nargis-mess-backup${withReceipts ? '' : '-data-only'}-${todayDhaka()}.json`
 
   const sizeText = (bytes) =>
     bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -220,7 +221,7 @@ export default function SettingsManagement({ isEnglish, setLanguage, setMessName
         const { backup: current } = await createBackup()
         downloadJSON(
           current,
-          `nargis-mess-before-restore-${new Date().toISOString().slice(0, 10)}.json`
+          `nargis-mess-before-restore-${todayDhaka()}.json`
         )
 
         // 3. Replace only this app's data.

@@ -1,12 +1,13 @@
 import { useLanguage } from '../i18n/useLanguage.js'
 import { todayKey } from '../utils/collection.js'
 import { isActiveNotice } from '../utils/notices.js'
+import { dhakaDate } from '../utils/dhaka.js'
 
 // One notice as a paper card on the board: title, text (line breaks kept), "ধন্যবাদান্তে" + signature.
 export function NoticeCard({ notice, expired = false, children }) {
   const { t, isEnglish } = useLanguage()
   const posted = notice.at
-    ? new Date(notice.at).toLocaleDateString(isEnglish ? 'en-GB' : 'bn-BD', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? dhakaDate(notice.at, isEnglish)
     : ''
   return (
     <article className={`notice-card${expired ? ' notice-card-expired' : ''}`}>

@@ -1,3 +1,4 @@
+import { todayDhaka } from './dhaka.js'
 // Report periods (a month, one day, or custom dates) and the tables built from them.
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -13,7 +14,7 @@ const addDays = (s, n) => {
 }
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000)
 
-export const todayKey = () => ymd(new Date())
+export const todayKey = () => todayDhaka()
 
 export function getPeriod({ mode, month, day, from, to }) {
   if (mode === 'day') {

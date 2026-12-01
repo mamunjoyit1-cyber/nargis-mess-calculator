@@ -4,6 +4,7 @@ import { useDialog } from '../hooks/useDialog.js'
 import { useLanguage } from '../i18n/useLanguage.js'
 import { useFormErrors } from '../hooks/useFormErrors.js'
 import { FieldError, Req } from '../components/FormBits.jsx'
+import { todayDhaka } from '../utils/dhaka.js'
 
 const STORAGE_KEY = 'nargis-mess-expenses-v1'
 // Names to pick from (saved edits) and default names the owner removed.
@@ -164,7 +165,7 @@ function ExpenseManagement() {
     title: '',
     category: 'গ্যাস',
     amount: '',
-    date: new Date().toLocaleDateString('en-CA'),
+    date: todayDhaka(),
     note: '',
   }
 

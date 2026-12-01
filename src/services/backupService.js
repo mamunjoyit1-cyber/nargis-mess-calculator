@@ -3,6 +3,7 @@ import {
   saveReceipt,
   deleteReceipt,
 } from './receiptStorage.js'
+import { todayDhaka } from '../utils/dhaka.js'
 
 export const BACKUP_APP_NAME = 'Nargis Mess Calculator'
 export const BACKUP_VERSION = 2
@@ -126,7 +127,7 @@ export function daysSinceBackup() {
 
 export function snoozeBackupReminder() {
   try {
-    localStorage.setItem(BACKUP_SNOOZE_KEY, new Date().toLocaleDateString('en-CA'))
+    localStorage.setItem(BACKUP_SNOOZE_KEY, todayDhaka())
   } catch {
     // ignore
   }
@@ -137,7 +138,7 @@ export function snoozeBackupReminder() {
 export function shouldRemindBackup(hasData) {
   if (!hasData) return false
   try {
-    if (localStorage.getItem(BACKUP_SNOOZE_KEY) === new Date().toLocaleDateString('en-CA')) return false
+    if (localStorage.getItem(BACKUP_SNOOZE_KEY) === todayDhaka()) return false
   } catch {
     // ignore
   }

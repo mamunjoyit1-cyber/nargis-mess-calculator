@@ -7,6 +7,7 @@ import { computeCollection, computeManagerCash, getDeadline, todayKey, batchStat
 import { accDate } from '../utils/accounting.js'
 import NoticeList from '../components/NoticeList.jsx'
 import { getMonthResponsibility, currentMonthKey, personLabel } from '../utils/responsibility.js'
+import { dhakaDateTime } from '../utils/dhaka.js'
 
 const money = (value) => `৳\u00a0${Math.round(Number(value) || 0).toLocaleString('en-US')}`
 
@@ -65,7 +66,7 @@ export default function LiveView() {
   const started = !!body && body.collection.totals.collected > 0
 
   const updated = docs && docs.main && docs.main.updatedAt
-    ? new Date(docs.main.updatedAt).toLocaleString(isEnglish ? 'en-GB' : 'bn-BD')
+    ? dhakaDateTime(docs.main.updatedAt, isEnglish)
     : ''
 
   return (

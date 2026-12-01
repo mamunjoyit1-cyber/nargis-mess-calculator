@@ -28,6 +28,7 @@ import NavIcon from './components/NavIcon.jsx'
 import { computeCollection, computeManagerCash } from './utils/collection.js'
 import { shouldRemindBackup, snoozeBackupReminder, daysSinceBackup } from './services/backupService.js'
 import { monthTotals, percentChange, previousMonth, topItems } from './utils/dashboardStats.js'
+import { monthDhaka } from './utils/dhaka.js'
 
 // Order of the sidebar and the More sheet: the pages used every day come first.
 // "hidden" pages are not in the menu (their code and saved data stay).
@@ -177,7 +178,7 @@ function money(amount) {
 }
 
 function getCurrentMonth() {
-  return new Date().toLocaleDateString('en-CA').slice(0, 7)
+  return monthDhaka()
 }
 
 function Dashboard({ isEnglish, changePage, data, messName }) {
