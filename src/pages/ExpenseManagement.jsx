@@ -5,11 +5,15 @@ import { useLanguage } from '../i18n/useLanguage.js'
 import { useFormErrors } from '../hooks/useFormErrors.js'
 import { FieldError, Req } from '../components/FormBits.jsx'
 import { todayDhaka } from '../utils/dhaka.js'
+import { unitRate, cleanRate } from '../utils/priceMemory.js'
 
 const STORAGE_KEY = 'nargis-mess-expenses-v1'
 // Names to pick from (saved edits) and default names the owner removed.
 const ITEM_KEY = 'nargis-mess-expense-items-v1'
 const REMOVED_KEY = 'nargis-mess-expense-items-removed-v1'
+
+// Units for the optional "quantity / price per unit" part of an expense.
+const QTY_UNITS = ['কেজি', 'গ্রাম', 'লিটার', 'পিস', 'টি', 'ডজন', 'বোতল', 'প্যাকেট', 'বস্তা', 'ট্রিপ']
 
 // "বাজার" is no longer chosen here (shopping goes in the Market page); old records keep it.
 const legacyCategory = 'বাজার'
@@ -70,6 +74,12 @@ function loadExpenseItems() {
     if (key) byName.set(key, { ...byName.get(key), ...item })
   })
   return Array.from(byName.values())
+}
+
+// price of one unit for a saved expense: the typed rate, else amount / quantity
+function expenseRate(expense) {
+  const typed = cleanRate(expense.rate)
+  return typed !== undefined ? typed : unitRate(expense.quantity, expense.amount)
 }
 
 function previousMonthOf(dateText) {
@@ -167,7 +177,11 @@ function ExpenseManagement() {
     amount: '',
     date: todayDhaka(),
     note: '',
+    quantity: '',
+    unit: 'কেজি',
+    rate: '',
   }
+  const [showQty, setShowQty] = useState(false)
 
   const [form, setForm] = useState({ ...emptyForm })
 
@@ -300,6 +314,7 @@ function ExpenseManagement() {
 
   function openAddForm() {
     setForm({ ...emptyForm })
+    setShowQty(false)
     setEditingId(null)
     reset()
     setShowForm(true)
@@ -318,7 +333,11 @@ function ExpenseManagement() {
       amount: String(expense.amount),
       date: expense.date,
       note: expense.note || '',
+      quantity: expense.quantity ? String(expense.quantity) : '',
+      unit: expense.unit || 'কেজি',
+      rate: expense.rate !== undefined && expense.rate !== null ? String(expense.rate) : '',
     })
+    setShowQty(Boolean(expense.quantity))
     setEditingId(expense.id)
     reset()
     setShowForm(true)
@@ -336,6 +355,7 @@ function ExpenseManagement() {
       fail({
         title: !title && t('expense.needTitleRed'),
         amount: (!Number.isFinite(amount) || amount <= 0) && t('form.positive'),
+        quantity: showQty && form.quantity !== '' && !(Number(form.quantity) > 0) && t('expense.qtyPositive'),
         date: !form.date && t('form.pickDate'),
       })
     ) {
@@ -350,6 +370,13 @@ function ExpenseManagement() {
       date: form.date,
       note: form.note.trim(),
     }
+    // optional: how much was bought and the price of one unit (the total amount is never changed by this)
+    if (showQty && Number(form.quantity) > 0) {
+      newExpense.quantity = Number(form.quantity)
+      newExpense.unit = form.unit
+      const typed = cleanRate(form.rate)
+      if (typed !== undefined) newExpense.rate = typed
+    }
 
     const nextExpenses =
       editingId !== null
@@ -360,6 +387,7 @@ function ExpenseManagement() {
 
     saveExpenses(nextExpenses)
     setShowForm(false)
+    setShowQty(false)
     setEditingId(null)
     setForm({ ...emptyForm })
     reset()
@@ -380,6 +408,7 @@ function ExpenseManagement() {
 
   function cancelForm() {
     setShowForm(false)
+    setShowQty(false)
     setEditingId(null)
     setForm({ ...emptyForm })
     reset()
@@ -559,6 +588,49 @@ function ExpenseManagement() {
                 />
               </label>
               <FieldError message={errors.amount} />
+              <button type="button" className="mk-add-item" id="exp-qty-toggle" onClick={() => setShowQty((value) => !value)}>
+                {showQty ? t('expense.qtyHide') : t('expense.qtyShow')}
+              </button>
+              {showQty && (
+                <div className="exp-qty">
+                  <input
+                    {...mark('quantity', 'mk-input')}
+                    id="exp-qty-input"
+                    type="number"
+                    min="0.001"
+                    step="any"
+                    inputMode="decimal"
+                    value={form.quantity}
+                    onChange={(event) => {
+                      updateForm('quantity', event.target.value)
+                      clear('quantity')
+                    }}
+                    placeholder={t('market.quantityPlaceholder')}
+                  />
+                  <FieldError message={errors.quantity} />
+                  <div className="mk-chips mk-chips-scroll" style={{ marginTop: 10 }}>
+                    {QTY_UNITS.map((unit) => (
+                      <button key={unit} type="button" className={`mk-chip${form.unit === unit ? ' on' : ''}`} onClick={() => updateForm('unit', unit)}>
+                        {tv('unit', unit)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mk-rate">
+                    <label htmlFor="exp-rate-input">{t('market.ratePer', { unit: tv('unit', form.unit) })}</label>
+                    <input
+                      id="exp-rate-input"
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputMode="decimal"
+                      value={form.rate}
+                      onChange={(event) => updateForm('rate', event.target.value)}
+                      placeholder={unitRate(form.quantity, form.amount) === null ? '—' : String(unitRate(form.quantity, form.amount))}
+                    />
+                  </div>
+                  <small className="dash-muted">{t('market.rateHint')}</small>
+                </div>
+              )}
             </div>
 
             <div className="mk-step">
@@ -643,7 +715,7 @@ function ExpenseManagement() {
                   <td><strong>{expense.title}</strong></td>
                   <td>{tv('category', expense.category)}</td>
                   <td>৳{Number(expense.amount).toLocaleString('en-IN')}</td>
-                  <td>{expense.note || '-'}</td>
+                  <td>{expense.quantity ? <div><small>{expense.quantity} {tv('unit', expense.unit)}{expenseRate(expense) !== null ? ` · ৳${expenseRate(expense).toLocaleString('en-IN')}/${tv('unit', expense.unit)}` : ''}</small></div> : null}{expense.note || (expense.quantity ? '' : '-')}</td>
                   <td>
                     <div className="resident-actions">
                       <button onClick={() => openEditForm(expense)}>

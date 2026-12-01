@@ -1363,3 +1363,4 @@ tr.coll-st-partial .coll-bar > span { background: #ca8a04; }
 
 .mk-preview-top { margin-top: 12px; }
 .mk-preview-top .primary-button { width: 100%; padding: 14px; font-size: 1rem; }
+.exp-qty { margin-top: 10px; padding: 12px; border-radius: 12px; background: #f6faf7; border: 1px solid #d6e9dc; }

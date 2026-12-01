@@ -44,9 +44,16 @@ export const DEFAULT_OTHERS = [
   { id: 'o-teacher', name: 'শিক্ষক', amount: 0 },
 ]
 
+// A month without its own list starts with the row names of the latest earlier month (amounts back to 0).
 export function getOthers(data, month) {
-  const own = (data.collections || {})[month]?.others
-  return Array.isArray(own) ? own : DEFAULT_OTHERS
+  const all = data.collections || {}
+  const own = all[month]?.others
+  if (Array.isArray(own)) return own
+  const earlier = Object.keys(all)
+    .filter((key) => key < month && Array.isArray(all[key]?.others))
+    .sort()
+  if (earlier.length) return all[earlier[earlier.length - 1]].others.map((o) => ({ ...o, amount: 0 }))
+  return DEFAULT_OTHERS
 }
 const othersTotal = (data, month) => getOthers(data, month).reduce((sum, o) => sum + num(o.amount), 0)
 
@@ -426,7 +433,7 @@ function syncOther(month, other) {
 }
 
 function withOthers(data, month, change) {
-  return withMonth(data, month, (entry) => ({ ...entry, others: change(Array.isArray(entry.others) ? entry.others : DEFAULT_OTHERS) }))
+  return withMonth(data, month, (entry) => ({ ...entry, others: change(Array.isArray(entry.others) ? entry.others : getOthers(data, month)) }))
 }
 
 export function withOtherAmount(data, month, id, amount) {
